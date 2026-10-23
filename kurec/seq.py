@@ -100,3 +100,75 @@ def build_sequences(processed_dir: Path, feature_set: str = "F1") -> dict:
 def load_sequences(processed_dir: Path, feature_set: str = "F1") -> dict[str, np.ndarray]:
     with np.load(tensor_dir(processed_dir, feature_set) / "seq_events.npz") as z:
         return {k: z[k] for k in z.files}
+
+
+def retrieval_index(ev_user, ev_key, ev_time, s_user, s_key, s_time) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Search-based history (SIM-hard, Pi et al. 2020): for each sample, the user's events that share the sample's key
+    (e.g. the target's author) and are strictly earlier in time.
+
+    Returns perm (event positions ordered by user, key, time, position) and per-sample [lo, hi) into perm (int32);
+    no matching history gives lo = hi. Events of the sample's own request (same time) are excluded.
+    """
+    ev_user, ev_key, ev_time = (np.asarray(a).astype(np.int64) for a in (ev_user, ev_key, ev_time))
+    s_user, s_key, s_time = (np.asarray(a).astype(np.int64) for a in (s_user, s_key, s_time))
+    kspan = int(max(ev_key.max(initial=0), s_key.max(initial=0))) + 1
+    if (int(max(ev_user.max(initial=0), s_user.max(initial=0))) + 1) * kspan >= 2 ** 62:
+        raise ValueError("user x key does not fit an int64 composite")
+    perm = np.lexsort((np.arange(ev_user.size), ev_time, ev_key, ev_user)).astype(np.int64)
+    pair = ev_user[perm] * kspan + ev_key[perm]  # non-decreasing
+    groups, group_of = np.unique(pair, return_inverse=True)
+    times = np.unique(np.concatenate([ev_time, s_time]))
+    tspan = times.size + 1
+    if groups.size * tspan >= 2 ** 62:
+        raise ValueError("groups x times does not fit an int64 composite")
+    composite = group_of.astype(np.int64) * tspan + np.searchsorted(times, ev_time[perm])  # sorted: (group, time)
+    s_pair = s_user * kspan + s_key
+    g = np.searchsorted(groups, s_pair)
+    found = (g < groups.size) & (groups[np.minimum(g, groups.size - 1)] == s_pair)
+    lo = np.searchsorted(composite, g * tspan, side="left")
+    hi = np.searchsorted(composite, g * tspan + np.searchsorted(times, s_time), side="left")  # time strictly earlier
+    lo, hi = np.where(found, lo, 0), np.where(found, hi, 0)
+    return perm.astype(np.int32), lo.astype(np.int32), hi.astype(np.int32)
+
+
+RETRIEVAL_KEYS = {"author": ("aid", "author_id"), "tag": ("tag", "tag_first")}  # stream: (event array, cat field)
+
+
+def build_retrieval(processed_dir: Path, feature_set: str = "F1") -> dict:
+    """Write <tensors>/ret_events.npz (perm_<stream>) and <split>_ret.npy = [author_lo, author_hi, tag_lo, tag_hi],
+    row-aligned with the tensors, for the search-based streams of kurec.models.rank."""
+    t0 = time.time()
+    processed_dir = Path(processed_dir)
+    out = tensor_dir(processed_dir, feature_set)
+    enc = load_encoder(processed_dir, feature_set)
+    ev = load_sequences(processed_dir, feature_set)
+    times = pl.read_parquet(processed_dir / "log.parquet", columns=["row_id", "time_ms"])
+    splits = ("train", "valid", "test", "random")
+    samples = {}
+    for split in splits:
+        meta = pl.read_parquet(out / f"{split}_meta.parquet", columns=["row_id", "user_id"])
+        t = meta.join(times, on="row_id", how="left", maintain_order="left")["time_ms"].to_numpy()
+        cat = np.load(out / f"{split}_cat.npy", mmap_mode="r")
+        samples[split] = (meta["user_id"].to_numpy(), t, {s: np.asarray(cat[:, enc["cat_fields"].index(f)]) for s, (_, f) in RETRIEVAL_KEYS.items()})
+    perms, ptrs = {}, {split: [] for split in splits}
+    for stream, (arr, _) in RETRIEVAL_KEYS.items():
+        s_user = np.concatenate([samples[s][0] for s in splits])
+        s_time = np.concatenate([samples[s][1] for s in splits])
+        s_key = np.concatenate([samples[s][2][stream] for s in splits])
+        perm, lo, hi = retrieval_index(ev["user"], ev[arr], ev["time_ms"], s_user, s_key, s_time)
+        perms[f"perm_{stream}"] = perm
+        at = 0
+        for split in splits:
+            n = samples[split][0].size
+            ptrs[split] += [lo[at:at + n], hi[at:at + n]]
+            at += n
+    np.savez(out / "ret_events.npz", **perms)
+    for split in splits:
+        np.save(out / f"{split}_ret.npy", np.stack(ptrs[split], axis=1).astype(np.int32))
+    print(f"retrieval {feature_set}: {', '.join(RETRIEVAL_KEYS)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
+    return {split: int(samples[split][0].size) for split in splits}
+
+
+def load_retrieval(processed_dir: Path, feature_set: str = "F1") -> dict[str, np.ndarray]:
+    with np.load(tensor_dir(processed_dir, feature_set) / "ret_events.npz") as z:
+        return {k: z[k] for k in z.files}

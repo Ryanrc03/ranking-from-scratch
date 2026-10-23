@@ -72,24 +72,33 @@ def gauc_bootstrap(y, s, g, n_boot: int = 1000, seed: int = 0, weighting: str = 
     return point, float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))
 
 
-def gauc_diff_bootstrap(y, s_a, s_b, g, n_boot: int = 1000, seed: int = 0, weighting: str = "sample"):
+def gauc_diff_bootstrap(y, s_a, s_b, g, n_boot: int = 1000, seed: int = 0, weighting: str = "sample", cluster=None):
     """Paired GAUC(a) - GAUC(b): both models are scored on the same resampled users, so user-level variance cancels.
 
     Use this, not two overlapping gauc_bootstrap intervals, to decide whether two runs differ on the random set.
-    Returns (point, lo95, hi95).
+    cluster: optional id per row (e.g. user) constant within each group g (e.g. request); then whole clusters are
+    resampled, since the groups of one cluster are not independent. Returns (point, lo95, hi95).
     """
-    _, auc_a, ns, npos = per_group_auc(y, s_a, g)
-    _, auc_b, _, _ = per_group_auc(y, s_b, g)  # same users: the skip rule depends on y only
+    ids, auc_a, ns, npos = per_group_auc(y, s_a, g)
+    _, auc_b, _, _ = per_group_auc(y, s_b, g)  # same groups: the skip rule depends on y only
     if auc_a.size == 0:
         return float("nan"), float("nan"), float("nan")
     w = _weights(ns, npos, weighting)
     diff = auc_a - auc_b
     point = float(np.average(diff, weights=w))
+    if cluster is None:
+        wd, ww = w * diff, w
+    else:  # per-cluster sums of w * diff and w; resample clusters, GAUC diff = ratio of the sums
+        g_arr, c_arr = np.asarray(g), np.asarray(cluster)
+        first = np.unique(g_arr, return_index=True)
+        c_of = c_arr[first[1][np.searchsorted(first[0], ids)]]
+        _, cidx = np.unique(c_of, return_inverse=True)
+        wd, ww = np.bincount(cidx, weights=w * diff), np.bincount(cidx, weights=w)
     rng = np.random.default_rng(seed)
     vals = np.empty(n_boot)
     for i in range(n_boot):
-        idx = rng.integers(0, diff.size, diff.size)
-        vals[i] = np.average(diff[idx], weights=w[idx])
+        idx = rng.integers(0, wd.size, wd.size)
+        vals[i] = wd[idx].sum() / ww[idx].sum()
     return point, float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))
 
 
@@ -116,7 +125,9 @@ def ece(y, p, n_bins: int = 10) -> float:
     return float(total)
 
 
-def evaluate(y, s, g, weighting: str = "sample", bootstrap: int = 0, seed: int = 0) -> dict:
+def evaluate(y, s, g, weighting: str = "sample", bootstrap: int = 0, seed: int = 0, request=None) -> dict:
+    """request: optional request ids (one per (user, time_ms)); adds gauc_request = GAUC grouped by request, which holds
+    the user's state fixed and only rewards ranking the candidates shown together (docs/DIN_SEQ.zh-CN.md §7)."""
     y = np.asarray(y)
     s = np.asarray(s, dtype=np.float64)
     g = np.asarray(g)
@@ -138,4 +149,8 @@ def evaluate(y, s, g, weighting: str = "sample", bootstrap: int = 0, seed: int =
     if bootstrap:
         _, lo, hi = gauc_bootstrap(y, s, g, n_boot=bootstrap, seed=seed, weighting=weighting)
         out["gauc_lo"], out["gauc_hi"] = lo, hi
+    if request is not None:
+        _, raucs, rns, rnpos = per_group_auc(y, s, np.asarray(request))
+        out["gauc_request"] = float(np.average(raucs, weights=_weights(rns, rnpos, weighting))) if raucs.size else float("nan")
+        out["n_requests"] = int(raucs.size)
     return out

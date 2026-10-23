@@ -34,6 +34,7 @@ Plan and evaluation protocol: `docs/PLAN.zh-CN.md`. Every run gets a row in `doc
 3. Logic goes in `kurec/` with a failing test first; scripts stay thin. Configs are data, not code.
 4. Memory discipline: parquet with compact dtypes; never materialise a (samples × seq_len) history matrix — keep per-user
    sorted arrays and slice in the collate function. Stream shards in DataLoader so the same code runs on 27K / Kaggle.
-5. One run = one `runs/` dir + one experiment-log row (change, split, GAUC test / test-random, LogLoss, time, verdict).
+5. One run = one `runs/` dir. Experiment-log rows: Day 1–5 one row per run; from the module study on (docs/ROADMAP_1K.zh-CN.md)
+   one row per variant = its seed runs (`<name>_s<k>`), with seed mean ± std and the paired diff vs the baseline variant.
    Compare only runs on the same split and same feature set unless the change is the feature set itself.
 6. Do not commit `data/`, `runs/`. Commit only when asked.

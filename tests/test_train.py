@@ -246,3 +246,64 @@ def test_deep_run_predictions_rebuild_from_model_pt(synthetic):
     saved = pl.read_parquet(run_dir / "pred_random.parquet")
     (run_dir / "pred_random.parquet").unlink()
     np.testing.assert_allclose(random_predictions(run_dir, proc)["p"].to_numpy(), saved["p"].to_numpy(), rtol=1e-5)
+
+
+def test_rank_run_trains_modules_from_config_caches_tab1_and_reports_request_gauc(synthetic):
+    from kurec.compare import predictions
+
+    root, proc = synthetic
+    config = {"name": "r_ple", "stage": "Module study", "label": "is_click", "labels": ["is_click", "long_view"], "feature_set": "F1",
+              "model": {"type": "rank", "item_fields": ["author_id", "tag_first"], "dim": 4, "dropout": 0.0, "lr": 1e-2,
+                        "batch_size": 64, "epochs": 1, "evals_per_epoch": 2, "patience": 4, "device": "cpu", "seed": 1,
+                        "seq": [{"type": "din", "stream": "all", "len": 8}, {"type": "state", "ks": [4, 8]},
+                                {"type": "mean", "stream": "clicked", "len": 4}],
+                        "backbone": {"type": "dcn", "layers": 2},
+                        "mtl": {"type": "ple", "n_experts": 2, "n_specific": 1, "expert_hidden": [16], "tower_hidden": [8]}},
+              "eval": {"bootstrap": 20}}
+    run_dir = run_experiment(config, processed_dir=proc, runs_dir=root / "runs")
+    m = json.loads((run_dir / "metrics.json").read_text())
+    assert m["feature_set"] == "F1+aid+tag+seq[din(all,8) state(4,8) mean(clicked,4)]"
+    assert m["results"]["test"]["is_click"]["auc"] > 0.6
+    tab1 = m["results"]["test_tab1"]["is_click"]
+    assert "gauc_request" in tab1 and "n_requests" in tab1  # synthetic requests are single rows: value nan
+    assert "gauc_request" not in m["results"]["random"]["is_click"]
+    cached = pl.read_parquet(run_dir / "pred_test_tab1.parquet")
+    assert {"p_is_click", "p_long_view"} <= set(cached.columns) and cached["p_is_click"].dtype == pl.Float32
+    assert cached.height == m["results"]["test_tab1"]["is_click"]["n"]
+    assert "rank(bb=dcn2, mtl=ple, gate=None, tasks=2, seed=1)" in (run_dir / "log_row.md").read_text()
+    # rebuilt from model.pt: same scores as the cache
+    (run_dir / "pred_test_tab1.parquet").unlink()
+    np.testing.assert_allclose(predictions(run_dir, "test_tab1", proc)["p_long_view"].to_numpy(), cached["p_long_view"].to_numpy(), rtol=1e-5)
+
+
+def test_request_ids_group_rows_by_user_and_timestamp(tmp_path):
+    from kurec.train import request_ids
+
+    pl.DataFrame({"row_id": [0, 1, 2, 3, 4], "time_ms": [5, 5, 5, 9, 9]}).write_parquet(tmp_path / "log.parquet")
+    meta = pl.DataFrame({"row_id": [4, 0, 1, 2, 3], "user_id": [1, 1, 1, 2, 1]})
+    r = request_ids(meta, tmp_path)
+    assert r[1] == r[2] and r[0] == r[4] and len({r[0], r[1], r[3]}) == 3
+
+
+def test_rank_run_with_search_based_history_and_a_user_gate(synthetic):
+    from kurec.compare import predictions
+
+    root, proc = synthetic
+    config = {"name": "r_sim_gate", "stage": "Module study", "label": "is_click", "feature_set": "F1",
+              "model": {"type": "rank", "item_fields": ["author_id", "tag_first"], "dim": 4, "dropout": 0.0, "lr": 1e-2,
+                        "batch_size": 64, "epochs": 1, "evals_per_epoch": 1, "patience": 4, "device": "cpu",
+                        "seq": [{"type": "din", "len": 4}, {"type": "din", "stream": "author", "len": 4},
+                                {"type": "mean", "stream": "tag", "len": 4}],
+                        "gate": {"type": "pepnet", "inputs": ["user", "dense:user_gap_s", "id:user_id"], "hidden": 8},
+                        "mtl": {"type": "single", "hidden": [8]}},
+              "eval": {"bootstrap": 10}}
+    run_dir = run_experiment(config, processed_dir=proc, runs_dir=root / "runs")
+    t = proc / "tensors" / "F1"
+    assert (t / "ret_events.npz").exists() and np.load(t / "train_ret.npy").shape[1] == 4
+    m = json.loads((run_dir / "metrics.json").read_text())
+    assert m["feature_set"] == "F1+aid+tag+seq[din(all,4) din(author,4) mean(tag,4)]"
+    assert m["results"]["test"]["is_click"]["auc"] > 0.55
+    assert "gate=pepnet" in (run_dir / "log_row.md").read_text()
+    saved = pl.read_parquet(run_dir / "pred_random.parquet")
+    (run_dir / "pred_random.parquet").unlink()
+    np.testing.assert_allclose(predictions(run_dir, "random", proc)["p"].to_numpy(), saved["p"].to_numpy(), rtol=1e-5)

@@ -55,3 +55,21 @@ def test_history_index_right_aligns_the_most_recent_events():
 def test_history_index_handles_numpy_pointers():
     idx, mask = seq.history_index(np.array([2], dtype=np.int32), np.array([4], dtype=np.int32), n=2)
     assert idx.tolist() == [[2, 3]] and mask.all()
+
+
+def test_retrieval_index_finds_the_users_earlier_events_with_the_same_key():
+    from kurec.seq import retrieval_index
+
+    # events: (user, key, time)
+    ev_user = np.array([1, 1, 1, 1, 2, 1])
+    ev_key = np.array([7, 8, 7, 7, 7, 7])
+    ev_time = np.array([10, 11, 12, 20, 5, 20])
+    # samples: user 1 key 7 at t=20 (events at 10, 12; the two at t=20 are its own request), user 1 key 8 at t=11
+    # (nothing strictly earlier), user 2 key 7 at t=6, user 3 (no events), user 1 key 9 (no such key)
+    s_user, s_key, s_time = np.array([1, 1, 2, 3, 1]), np.array([7, 8, 7, 7, 9]), np.array([20, 11, 6, 50, 50])
+    perm, lo, hi = retrieval_index(ev_user, ev_key, ev_time, s_user, s_key, s_time)
+    assert sorted(perm.tolist()) == list(range(6))
+    got = [sorted(perm[a:b].tolist()) for a, b in zip(lo, hi)]
+    assert got == [[0, 2], [], [4], [], []]
+    # in time order within a sample's window
+    assert ev_time[perm[lo[0]:hi[0]]].tolist() == [10, 12]

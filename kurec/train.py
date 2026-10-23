@@ -13,8 +13,8 @@ import torch
 from kurec.config import PROCESSED_DIR, RUNS_DIR
 from kurec.features import FEATURE_SETS, LABELS_EVAL, load_split
 from kurec.metrics import evaluate
-from kurec.models import deep, din, lgbm, mtl
-from kurec.seq import build_sequences, load_sequences
+from kurec.models import deep, din, lgbm, mtl, rank
+from kurec.seq import RETRIEVAL_KEYS, build_retrieval, build_sequences, load_retrieval, load_sequences
 from kurec.split import SPLIT_CODES, SPLIT_NAMES
 from kurec.tensors import ID_FIELDS, ChunkStream, build_tensors, load_encoder, load_tensors, tensor_dir
 
@@ -27,6 +27,10 @@ ID_SHORT = {"user_id": "uid", "author_id": "aid", "video_id": "vid", "tag_first"
 ITEM_FIELDS = ["video_id", "author_id", "tag_first"]  # sequence item fields, in this order
 EVENT_ARRAY = {"video_id": "vid", "author_id": "aid", "tag_first": "tag"}  # kurec.seq event-store names
 SEQ_PTR_COLS = {"all": [0, 1], "clicked": [2, 3]}  # columns of <split>_seq.npy
+# a rank model gets every pointer column and each sequence module picks its stream: <split>_seq.npy (all, clicked)
+# then, if a module reads a search-based stream, <split>_ret.npy (author, tag; kurec.seq.build_retrieval)
+RANK_PTR_COLS = {"all": (0, 1), "clicked": (2, 3), "author": (4, 5), "tag": (6, 7)}
+DEEP_TYPES = ("deep", "seq", "mtl", "rank")
 
 
 class Logger:
@@ -51,6 +55,11 @@ def feature_set_label(config: dict) -> str:
     """Feature set as logged: the base set plus any id embeddings the deep model adds (F1+uid+aid+vid);
     sequence runs are F2[stream,N=seq_len,items], or F1+items for the target-only control (pooling none)."""
     m, fs = config["model"], config.get("feature_set", "F1")
+    if m["type"] == "rank":
+        items = "+".join(ID_SHORT[f] for f in ITEM_FIELDS if f in m.get("item_fields", ITEM_FIELDS))
+        mods = [s["type"] + (f"({s.get('stream', 'all')},{s.get('len', 10)})" if "len" in s else
+                             f"({','.join(map(str, s.get('ks', [])))})" if s["type"] == "state" else "") for s in m.get("seq", [])]
+        return f"{fs}+{items}" + (f"+seq[{' '.join(mods)}]" if mods else "")
     if m["type"] in ("seq", "mtl"):
         items = [f for f in ITEM_FIELDS if f in m.get("item_fields", ITEM_FIELDS)]
         if m.get("pooling", "din") == "none":
@@ -91,6 +100,10 @@ def _deep_setup(config: dict, processed_dir: Path, log=print):
     items = [f for f in ITEM_FIELDS if f in m.get("item_fields", ITEM_FIELDS)]
     base = [i for i, f in enumerate(enc["cat_fields"]) if f not in ID_FIELDS]
     item_cols = [enc["cat_fields"].index(f) for f in items]
+    if m["type"] == "rank":
+        gate_cols = [enc["cat_fields"].index(f) for f in rank.gate_id_fields(m)]
+        ptr = "rank+ret" if _uses_retrieval(m) else "rank"
+        return enc, base + item_cols + gate_cols, ptr, _rank_model(config, enc, base, item_cols, gate_cols, items, processed_dir)
     stream = m.get("stream", "all")
     ev = load_sequences(processed_dir, fs)
     hist_items = np.stack([ev[EVENT_ARRAY[f]] for f in items], axis=1)
@@ -112,11 +125,60 @@ def _deep_setup(config: dict, processed_dir: Path, log=print):
     return enc, base + item_cols, SEQ_PTR_COLS[stream], model
 
 
+def task_labels(config: dict) -> list[str] | None:
+    """Labels a multi-task model is trained on (one logit each), None for a single-task model."""
+    m = config["model"]
+    if m["type"] == "mtl" or (m["type"] == "rank" and (m.get("mtl") or {}).get("type", "single") != "single"):
+        return config["labels"]
+    return None
+
+
+def _uses_retrieval(m: dict) -> bool:
+    return any(s.get("stream", "all") in RETRIEVAL_KEYS for s in m.get("seq", []))
+
+
+def _rank_model(config: dict, enc: dict, base: list[int], item_cols: list[int], gate_cols: list[int], items: list[str],
+                processed_dir: Path):
+    """kurec.models.rank: the event store holds the streams the sequence modules read (all; clicked = positives only;
+    author / tag = the events reordered for search-based histories)."""
+    m, fs = config["model"], config.get("feature_set", "F1")
+    ev = load_sequences(processed_dir, fs)
+    all_items = np.stack([ev[EVENT_ARRAY[f]] for f in items], axis=1)
+    events = {"all": {"items": all_items, "fb": ev["fb"], "time": ev["time_ms"]}}
+    streams = {s.get("stream", "all") for s in m.get("seq", [])}
+    if "clicked" in streams:
+        pos = ev["pos_index"]
+        events["clicked"] = {"items": all_items[pos], "fb": ev["fb"][pos], "time": ev["time_ms"][pos]}
+    if _uses_retrieval(m):
+        if not (tensor_dir(processed_dir, fs) / "ret_events.npz").exists():
+            build_retrieval(processed_dir, fs)
+        ret = load_retrieval(processed_dir, fs)
+        for stream in streams & set(RETRIEVAL_KEYS):
+            perm = ret[f"perm_{stream}"]
+            events[stream] = {"items": all_items[perm], "fb": ev["fb"][perm], "time": ev["time_ms"][perm]}
+        del ret
+    del ev
+    spec = {k: m[k] for k in ("dim", "dropout", "seq", "gate", "backbone", "mtl") if k in m}
+    tasks = task_labels(config)
+    if tasks and (spec.get("mtl") or {}).get("esmm"):
+        spec["mtl"] = {**spec["mtl"], "esmm": {tasks.index(c): tasks.index(p) for c, p in spec["mtl"]["esmm"].items()}}
+    return rank.build_model([enc["cat_fields"][i] for i in base], [enc["cardinalities"][i] for i in base], len(enc["dense"]),
+                            [enc["cardinalities"][i] for i in item_cols], events, spec, n_tasks=len(tasks) if tasks else 1,
+                            seed=m.get("seed", 0), ptr_cols=RANK_PTR_COLS, dense_names=enc["dense"],
+                            gate_id_cardinalities={enc["cat_fields"][i]: enc["cardinalities"][i] for i in gate_cols})
+
+
 def _seq_ptr(processed_dir: Path, fs: str, split: str, ptr_cols) -> list[np.ndarray]:
     """[] for plain deep models, else the [n, 2] (lo, hi) pointers of the chosen stream, row-aligned with the tensors."""
     if ptr_cols is None:
         return []
-    return [np.ascontiguousarray(np.load(tensor_dir(processed_dir, fs) / f"{split}_seq.npy")[:, ptr_cols])]
+    d = tensor_dir(processed_dir, fs)
+    if isinstance(ptr_cols, str):  # rank models: every column ("rank+ret" adds the search-based streams)
+        p = np.load(d / f"{split}_seq.npy")
+        if ptr_cols == "rank+ret":
+            p = np.concatenate([p, np.load(d / f"{split}_ret.npy")], axis=1)
+        return [np.ascontiguousarray(p)]
+    return [np.ascontiguousarray(np.load(d / f"{split}_seq.npy")[:, ptr_cols])]
 
 
 def _deep_predictor(model, cols: list[int], ptr_cols, config: dict, processed_dir: Path):
@@ -136,7 +198,8 @@ def _deep_predictor(model, cols: list[int], ptr_cols, config: dict, processed_di
 def _fit_deep(config: dict, processed_dir: Path, run_dir: Path, log) -> tuple[dict, callable]:
     fs, label, m = config.get("feature_set", "F1"), config["label"], config["model"]
     enc, cols, ptr_cols, model = _deep_setup(config, processed_dir, log)
-    lab = [LABELS_EVAL.index(t) for t in config["labels"]] if m["type"] == "mtl" else LABELS_EVAL.index(label)
+    tasks = task_labels(config)
+    lab = [LABELS_EVAL.index(t) for t in tasks] if tasks else LABELS_EVAL.index(label)
     seed = m.get("seed", 0)
     tr = load_tensors(processed_dir, fs, "train")
     ips = m.get("ips")  # IPS with a popularity propensity (docs/DEBIAS.zh-CN.md §3); None = unweighted
@@ -171,7 +234,7 @@ def load_predictor(run_dir: Path, processed_dir: Path = PROCESSED_DIR):
         booster = lgb.Booster(model_file=str(Path(run_dir) / "model.txt"))  # saved at best_iteration
         names, _ = FEATURE_SETS[config.get("feature_set", "F1")]
         return _matrix_predictor(processed_dir, names, lambda X, _names: lgbm.predict(booster, X))
-    if m["type"] in ("deep", "seq", "mtl"):
+    if m["type"] in DEEP_TYPES:
         _, cols, ptr_cols, model = _deep_setup(config, processed_dir)
         model.load_state_dict(torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=True))
         return _deep_predictor(model, cols, ptr_cols, config, processed_dir)
@@ -195,6 +258,21 @@ def prediction_frame(meta: pl.DataFrame, p: np.ndarray, config: dict | None = No
     scores = label_scores(config, p)
     return df.with_columns(p=pl.Series(scores[config["label"]], dtype=pl.Float64),
                            **{f"p_{lab}": pl.Series(scores[lab], dtype=pl.Float64) for lab in config["labels"]})
+
+
+CACHED_SETS = ("random", "test_tab1")
+
+
+def write_predictions(df: pl.DataFrame, path: Path) -> None:
+    """Scores as float32 (test tab 1 has 2.8M rows; the cache is ~30 MB per run)."""
+    df.with_columns(pl.col("^p.*$").cast(pl.Float32)).write_parquet(path)
+
+
+def request_ids(meta: pl.DataFrame, processed_dir: Path = PROCESSED_DIR) -> np.ndarray:
+    """One id per (user_id, time_ms) = per request, row-aligned with meta (for GAUC grouped by request)."""
+    times = pl.read_parquet(Path(processed_dir) / "log.parquet", columns=["row_id", "time_ms"])
+    j = meta.select("row_id", "user_id").join(times, on="row_id", how="left", maintain_order="left")
+    return j.select(pl.struct("user_id", "time_ms").rank("dense")).to_series().to_numpy()
 
 
 def _nan_to_none(d):
@@ -243,7 +321,7 @@ def run_experiment(config: dict, processed_dir: Path = PROCESSED_DIR, runs_dir: 
         model_info.update(info)
         model_info["top_features"] = imp[:30]
         predict_set = _matrix_predictor(processed_dir, names, lambda X, _names: lgbm.predict(booster, X))
-    elif model_cfg["type"] in ("deep", "seq", "mtl"):
+    elif model_cfg["type"] in DEEP_TYPES:
         info, predict_set = _fit_deep(config, processed_dir, run_dir, log)
         model_info.update(info)
     else:
@@ -254,12 +332,14 @@ def run_experiment(config: dict, processed_dir: Path = PROCESSED_DIR, runs_dir: 
     for set_name, (splits, tab) in EVAL_SETS.items():
         p, meta = predict_set(splits, tab)
         scores = label_scores(config, p)
+        req = None if set_name == "random" else request_ids(meta, processed_dir)  # random: one video per request
         results[set_name] = {
-            lab: evaluate(meta[lab].to_numpy(), scores[lab], meta["user_id"].to_numpy(), bootstrap=bootstrap if set_name == "random" else 0)
+            lab: evaluate(meta[lab].to_numpy(), scores[lab], meta["user_id"].to_numpy(), bootstrap=bootstrap if set_name == "random" else 0,
+                          request=req)
             for lab in LABELS_EVAL
         }
-        if set_name == "random":  # 43k rows; kept so any two runs can be compared paired (kurec/compare.py)
-            prediction_frame(meta, p, config).write_parquet(run_dir / "pred_random.parquet")
+        if set_name in CACHED_SETS:  # kept so any two runs (or seed-averaged variants) can be compared paired (kurec/compare.py)
+            write_predictions(prediction_frame(meta, p, config), run_dir / f"pred_{set_name}.parquet")
         log(f"{set_name}: n={meta.height} " + " ".join(f"gauc[{lab}]={results[set_name][lab]['gauc']:.4f}" for lab in ("is_click", "long_view")))
         del meta, p
 
@@ -290,6 +370,10 @@ def log_row(metrics: dict, config: dict) -> str:
             desc += f"+ips(alpha={m['ips'].get('alpha', 0.5)}, clip={m['ips'].get('clip', 10.0)})"
     elif m["type"] == "mtl":
         desc = f"{m.get('arch', 'mmoe')}(tasks={len(config['labels'])}, d={m.get('dim', 16)})"
+    elif m["type"] == "rank":
+        bb, head = m.get("backbone") or {"type": "dcn"}, m.get("mtl") or {"type": "single"}
+        desc = (f"rank(bb={bb['type']}{bb.get('layers', '')}, mtl={head['type']}, gate={(m.get('gate') or {}).get('type')}, "
+                f"tasks={len(task_labels(config) or [config['label']])}, seed={m.get('seed', 0)})")
     else:
         desc = f"lgbm(label={config['label']})"
     secs = metrics["model"].get("train_seconds", 0.0)

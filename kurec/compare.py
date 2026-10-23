@@ -1,8 +1,8 @@
 """Paired comparison of two runs on one eval set (default random): same users resampled for both, CI of the GAUC difference.
 
 Two runs' separate bootstrap intervals overlap even when one model is consistently better per user; the paired
-difference is the right test (docs/DEEP_CTR.zh-CN.md). Random-set predictions are cached as runs/<id>/pred_random.parquet
-(rebuilt from the saved model for runs that predate the cache); other sets are re-predicted from the saved model.
+difference is the right test (docs/DEEP_CTR.zh-CN.md). Random and test-tab-1 predictions are cached as runs/<id>/pred_<set>.parquet
+(rebuilt from the saved model for runs that predate the cache).
 """
 from __future__ import annotations
 
@@ -13,24 +13,24 @@ import polars as pl
 
 from kurec.config import PROCESSED_DIR
 from kurec.metrics import gauc_diff_bootstrap
-from kurec.train import EVAL_SETS, load_predictor, prediction_frame
-
-
-def random_predictions(run_dir: Path, processed_dir: Path = PROCESSED_DIR) -> pl.DataFrame:
-    path = Path(run_dir) / "pred_random.parquet"
-    if path.exists():
-        return pl.read_parquet(path)
-    p, meta = load_predictor(run_dir, processed_dir)(*EVAL_SETS["random"])
-    df = prediction_frame(meta, p, json.loads((Path(run_dir) / "config.json").read_text()))
-    df.write_parquet(path)
-    return df
+from kurec.train import EVAL_SETS, load_predictor, prediction_frame, write_predictions
 
 
 def predictions(run_dir: Path, set_name: str = "random", processed_dir: Path = PROCESSED_DIR) -> pl.DataFrame:
-    if set_name == "random":
-        return random_predictions(run_dir, processed_dir)
+    """Scores of one run on one eval set: the run's pred_<set>.parquet cache if present (random, test_tab1), else
+    re-predicted from the saved model; the random set is cached on first use."""
+    path = Path(run_dir) / f"pred_{set_name}.parquet"
+    if path.exists():
+        return pl.read_parquet(path)
     p, meta = load_predictor(run_dir, processed_dir)(*EVAL_SETS[set_name])
-    return prediction_frame(meta, p, json.loads((Path(run_dir) / "config.json").read_text()))
+    df = prediction_frame(meta, p, json.loads((Path(run_dir) / "config.json").read_text()))
+    if set_name == "random":
+        write_predictions(df, path)
+    return df
+
+
+def random_predictions(run_dir: Path, processed_dir: Path = PROCESSED_DIR) -> pl.DataFrame:
+    return predictions(run_dir, "random", processed_dir)
 
 
 def compare_runs(run_a: Path, run_b: Path, processed_dir: Path = PROCESSED_DIR, n_boot: int = 1000, seed: int = 0,

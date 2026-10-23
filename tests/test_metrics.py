@@ -67,3 +67,31 @@ def test_gauc_diff_bootstrap_is_paired_over_users():
     assert d == pytest.approx(gauc(y, good, g) - gauc(y, worse, g))
     assert 0 < lo < d < hi
     assert gauc_diff_bootstrap(y, good, good, g, n_boot=50) == (0.0, 0.0, 0.0)
+
+
+def test_evaluate_adds_request_gauc_when_request_ids_given():
+    # user 1 has two requests; a score that only separates the requests (state) is perfect per user, 0.5 per request
+    y = np.array([1, 1, 0, 0, 0, 0])
+    g = np.array([1, 1, 1, 1, 1, 1])
+    req = np.array([10, 10, 10, 11, 11, 11])
+    s = np.array([0.9, 0.9, 0.9, 0.1, 0.1, 0.1])
+    out = evaluate(y, s, g, request=req)
+    assert out["gauc"] == pytest.approx(7 / 8)  # 2 pos x 4 neg pairs; the tied negative counts 0.5 twice
+    assert out["gauc_request"] == pytest.approx(0.5)  # request 11 has no positive, request 10: ties
+    assert out["n_requests"] == 1
+    assert "gauc_request" not in evaluate(y, s, g)
+
+
+def test_gauc_diff_bootstrap_can_resample_clusters_of_groups():
+    rng = np.random.default_rng(0)
+    n = 4000
+    user = rng.integers(0, 50, n)
+    req = user * 100 + rng.integers(0, 8, n)  # 8 requests per user
+    y = rng.random(n) < 0.4
+    s_b = rng.random(n)
+    s_a = s_b + 0.3 * y * (user % 2)  # a is better, but only for half of the users
+    point, lo, hi = gauc_diff_bootstrap(y, s_a, s_b, req, n_boot=300)
+    cp, clo, chi = gauc_diff_bootstrap(y, s_a, s_b, req, n_boot=300, cluster=user)
+    assert cp == pytest.approx(point)
+    assert chi - clo > 1.5 * (hi - lo)  # requests of one user move together: the user-level interval is wider
+    assert clo < cp < chi
