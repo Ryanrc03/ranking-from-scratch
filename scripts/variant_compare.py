@@ -2,7 +2,8 @@
 
 Usage: python scripts/variant_compare.py [--labels is_click,long_view,is_like] <baseline> <variant> [more variants...]
 Prints, per variant: seed mean ± std of the main metrics, and paired diffs vs the baseline on the seed-averaged scores
-(test tab 1 grouped by user and by request, random grouped by user), plus a draft EXPERIMENT_LOG row.
+(test tab 1 grouped by user and by request, random grouped by user), with intervals that include seed noise (* =
+significant), plus a draft EXPERIMENT_LOG row.
 """
 import sys
 from pathlib import Path
@@ -13,7 +14,8 @@ from kurec.variants import compare, seed_runs, summary
 
 
 def fmt(v) -> str:
-    return f"{v['diff']:+.4f} [{v['lo']:+.4f}, {v['hi']:+.4f}]"
+    """diff [combined interval]; * = significant once seed noise is added (kurec/variants.py)."""
+    return f"{v['diff']:+.4f} [{v['lo_all']:+.4f}, {v['hi_all']:+.4f}]{'*' if v['significant'] else ' '}"
 
 
 if __name__ == "__main__":
@@ -37,9 +39,8 @@ if __name__ == "__main__":
             print(line)
         row = (f"| | {name} | {len(runs)} | {s['click_tab1'][0]:.4f}±{s['click_tab1'][1]:.4f} / {s['click_tab1_req'][0]:.4f} / "
                f"{s['click_random'][0]:.4f} | {s['lv_tab1'][0]:.4f} / {s['lv_random'][0]:.4f} | {s['like_tab1'][0]:.4f} | "
-               f"click {tab1['is_click']['user']['diff']:+.4f} [{tab1['is_click']['user']['lo']:+.4f}, {tab1['is_click']['user']['hi']:+.4f}], "
-               f"req {tab1['is_click']['request']['diff']:+.4f}, rnd {rnd['is_click']['user']['diff']:+.4f}; "
-               f"lv {tab1['long_view']['user']['diff']:+.4f}, rnd {rnd['long_view']['user']['diff']:+.4f}"
-               + (f"; like {tab1['is_like']['user']['diff']:+.4f} [{tab1['is_like']['user']['lo']:+.4f}, {tab1['is_like']['user']['hi']:+.4f}]" if "is_like" in tab1 else "")
+               f"click {fmt(tab1['is_click']['user'])}, req {fmt(tab1['is_click']['request'])}, rnd {fmt(rnd['is_click']['user'])}; "
+               f"lv {fmt(tab1['long_view']['user'])}, rnd {fmt(rnd['long_view']['user'])}"
+               + (f"; like {fmt(tab1['is_like']['user'])}" if "is_like" in tab1 else "")
                + " | |")
         print("  log row: " + row)

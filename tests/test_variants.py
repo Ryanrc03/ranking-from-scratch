@@ -72,3 +72,15 @@ def test_compare_pairs_the_seed_averaged_scores(setup):
     assert "request" in out["is_click"]
     assert "request" not in variants.compare(variants.seed_runs("base", runs), variants.seed_runs("better", runs), "random",
                                              labels=("is_click",), processed_dir=root, n_boot=20)["is_click"]
+
+
+def test_compare_widens_the_bootstrap_interval_by_the_seed_noise(setup):
+    root, runs, _, _ = setup
+    base, var = variants.seed_runs("base", runs), variants.seed_runs("better", runs)
+    out = variants.compare(base, var, "test_tab1", labels=("is_click",), processed_dir=root, n_boot=50)["is_click"]["user"]
+    # fake metrics: click tab1 gauc per seed 0.60, 0.61, 0.62 (base) -> std 0.01; se = 0.01 * sqrt(1/3 + 1/3)
+    se = 0.01 * np.sqrt(2 / 3)
+    hw = (out["hi"] - out["lo"]) / 2
+    assert out["seed_se"] == pytest.approx(se)
+    assert out["hi_all"] - out["lo_all"] == pytest.approx(2 * np.sqrt(hw ** 2 + (1.96 * se) ** 2))
+    assert out["significant"] == (out["lo_all"] > 0 or out["hi_all"] < 0)

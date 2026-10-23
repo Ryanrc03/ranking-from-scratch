@@ -1,8 +1,12 @@
 """Seed variants (docs/ROADMAP_1K.zh-CN.md §1.2): a variant is one config run with several seeds, runs/<stamp>_<name>_s<k>.
 
 summary(): per metric, mean and std over the seeds' metrics.json. compare(): paired user bootstrap of GAUC(variant) -
-GAUC(baseline) on the seed-averaged scores (averaging removes most of the seed noise from the point estimate); on test
-tab 1 also grouped by request, resampling whole users.
+GAUC(baseline) on the seed-averaged scores; on test tab 1 also grouped by request, resampling whole users.
+
+The user bootstrap does not cover training-seed noise: two disjoint seed subsets of the same config differ
+"significantly" on it (docs/MODULES.zh-CN.md §3.1). So every diff also carries seed_se = sigma * sqrt(1/n_a + 1/n_b),
+sigma = the baseline's seed std of that metric, and [lo_all, hi_all] = diff +- sqrt(bootstrap half width^2 +
+(1.96 seed_se)^2); `significant` uses this combined interval.
 """
 from __future__ import annotations
 
@@ -82,12 +86,20 @@ def compare(base_runs: list[Path], runs: list[Path], set_name: str, labels=("is_
     assert df.height == a.height, "variants were scored on different rows"
     user = df["user_id"].to_numpy()
     req = None if set_name == "random" else request_ids(df, processed_dir)
+    base_res = [json.loads((r / "metrics.json").read_text())["results"][set_name] for r in base_runs]
+
+    def cell(lab, field, d, lo, hi):
+        v = np.array([x[lab].get(field) for x in base_res], dtype=np.float64)
+        v = v[~np.isnan(v)]
+        se = float(v.std(ddof=1) * np.sqrt(1 / len(runs) + 1 / len(base_runs))) if v.size > 1 else 0.0
+        hw = np.sqrt(((hi - lo) / 2) ** 2 + (1.96 * se) ** 2)
+        return {"diff": d, "lo": lo, "hi": hi, "seed_se": se, "lo_all": d - hw, "hi_all": d + hw,
+                "significant": bool(d - hw > 0 or d + hw < 0)}
+
     out = {}
     for lab in labels:
         y, sa, sb = df[lab].to_numpy(), df[f"s_{lab}"].to_numpy(), df[f"b_{lab}"].to_numpy()
-        d, lo, hi = gauc_diff_bootstrap(y, sa, sb, user, n_boot=n_boot, seed=seed)
-        out[lab] = {"user": {"diff": d, "lo": lo, "hi": hi}}
+        out[lab] = {"user": cell(lab, "gauc", *gauc_diff_bootstrap(y, sa, sb, user, n_boot=n_boot, seed=seed))}
         if req is not None:
-            d, lo, hi = gauc_diff_bootstrap(y, sa, sb, req, n_boot=n_boot, seed=seed, cluster=user)
-            out[lab]["request"] = {"diff": d, "lo": lo, "hi": hi}
+            out[lab]["request"] = cell(lab, "gauc_request", *gauc_diff_bootstrap(y, sa, sb, req, n_boot=n_boot, seed=seed, cluster=user))
     return out
