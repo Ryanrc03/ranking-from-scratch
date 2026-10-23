@@ -1,0 +1,29 @@
+{
+ "name": "d2_dcnv2_f1uid_is_click",
+ "stage": "Day 2",
+ "label": "is_click",
+ "feature_set": "F1",
+ "model": {
+  "type": "deep",
+  "dim": 16,
+  "hidden": [
+   512,
+   256,
+   128
+  ],
+  "dropout": 0.1,
+  "lr": 0.001,
+  "batch_size": 4096,
+  "epochs": 3,
+  "evals_per_epoch": 4,
+  "patience": 12,
+  "seed": 0,
+  "id_fields": [
+   "user_id"
+  ],
+  "arch": "dcnv2"
+ },
+ "eval": {
+  "bootstrap": 1000
+ }
+}

@@ -1,0 +1,286 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KuaiRand 序列、多目标与无偏评估</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Same paper-style column and palette as day2_deep_ctr.html: s1 = biased (test tab 1), s2 = random exposure. */
+  :root {
+    --bg: #f7f6f2; --fg: #1e2224; --muted: #616b70; --line: #cfd3cd; --grid: #e4e6e1; --panel: #fdfdfb; --zero: #9aa3a6;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+    --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191b; --fg: #e6e8e6; --muted: #9ea8ac; --line: #3a4247; --grid: #2a2f33; --panel: #1f2326; --zero: #6b7478;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191b; --fg: #e6e8e6; --muted: #9ea8ac; --line: #3a4247; --grid: #2a2f33; --panel: #1f2326; --zero: #6b7478;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15.5px; line-height: 1.75; margin: 0;
+         padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 36px 72px; }
+  main { max-width: 1100px; margin: 0 auto; display: grid; gap: 44px; }
+  header h1 { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1.3; margin: 0 0 8px; text-wrap: balance; }
+  header .sub { color: var(--muted); font-size: 15px; margin: 0; }
+  .abstract { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; margin-top: 20px; display: grid; gap: 8px; max-width: 860px; }
+  .abstract p { margin: 0; }
+  .abstract b { font-family: var(--font-display); }
+  h2 { font-family: var(--font-display); font-size: 22px; font-weight: 700; margin: 0 0 12px; text-wrap: balance; }
+  h2 .no { color: var(--muted); font-family: var(--font-mono); font-size: 15px; font-weight: 400; margin-right: 10px; }
+  p { margin: 0 0 10px; max-width: 72ch; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.92em; }
+  figure { margin: 14px 0 0; display: grid; gap: 10px; }
+  figcaption { color: var(--muted); font-size: 14px; max-width: 80ch; }
+  figcaption b { color: var(--fg); font-weight: 500; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 18px 28px; }
+  .panel { min-width: 0; }
+  .panel h3 { font-size: 14.5px; font-weight: 700; margin: 0 0 2px; }
+  .panel .note { color: var(--muted); font-size: 13px; margin: 0 0 4px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+  svg .lab { font-family: var(--font-body); font-size: 12.5px; fill: var(--fg); }
+  svg .val { fill: var(--fg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+         border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.5; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); max-width: 300px; display: none; }
+  #tip .t { font-weight: 700; margin-bottom: 2px; }
+  #tip .r { display: flex; justify-content: space-between; gap: 14px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .tablewrap { overflow-x: auto; border-top: 1px solid var(--line); }
+  table { border-collapse: collapse; font-size: 13.5px; min-width: 620px; width: 100%; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  th:first-child, td:first-child { text-align: left; font-family: var(--font-body); }
+  td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  tr.best td { font-weight: 700; }
+  .foot { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 14px; max-width: 860px; }
+  .foot p { margin: 0 0 6px; }
+  .hit { fill: transparent; cursor: default; }
+  @media (max-width: 520px) { header h1 { font-size: 27px; } }
+</style>
+</head><body>
+<div id="tip"></div>
+<main>
+  <header>
+    <h1>序列、多目标与无偏评估：增益从哪来，落差从哪来</h1>
+    <p class="sub">KuaiRand-1K · Day 3–5 · 运行 #16–#35 · 2026-10-23 · 有偏 = test 4/29–5/08 的 tab 1 子集，random = 随机曝光 43,027 条</p>
+    <div class="abstract">
+      <p><b>Day 3 序列。</b>加入最近的行为序列后 click GAUC 对 DCN-v2 显著上升（tab1 +0.008，random +0.010），但增益几乎全是"用户此刻的状态"：按请求分组算，增益为 0。</p>
+      <p><b>Day 4 多目标。</b>PLE 一个模型覆盖四个目标，click / long_view 无损；稀疏的 like 在所有结构上显著变差（跷跷板）。</p>
+      <p><b>Day 5 无偏评估。</b>同样的视频由推荐策略推送时，GAUC 已经和随机曝光一样低，但校准正常：排序难在视频池，高估来自"推给了谁"。流行度 IPS 两头都没动。</p>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="no">01</span>序列的增益：按用户 vs 按请求</h2>
+    <p>同一对模型（DCN-v2 #9 → DIN N=10 #19）在 test tab1 上的配对 GAUC 差，换两种分组。按用户分组横跨四周，同一个用户有时连续点、有时连续划走；按请求分组把用户状态固定住，只剩"这次请求里哪条视频更好"。</p>
+    <figure>
+      <div class="panels">
+        <div class="panel"><h3>#19 − #9 的配对 GAUC 差（95% 区间）</h3><p class="note">tab1，2,756,916 行，512,541 个请求</p><svg id="f1a"></svg></div>
+        <div class="panel"><h3>两个手工标量本身的 GAUC（click，tab1）</h3><p class="note">0.5 = 随机；同一请求内"最近 10 条点击率"取值相同，按请求必为 0.5</p><svg id="f1b"></svg></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>按用户分组（主指标）</span><span><i style="background:var(--s3)"></i>按请求分组</span></div>
+      <figcaption><b>读法：</b>按用户分组 click +0.0077，按请求分组 −0.0004 [−0.0011, +0.0002]。"最近 10 条点击率"按用户 0.580、按请求 0.500：序列模型学到的就是这个状态信号。线上精排只在一次请求内排序，这部分增益几乎不改变用户看到的顺序。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2><span class="no">02</span>序列消融：越短越好，attention 不比均值好</h2>
+    <p>每行一个 Day 3 运行，横轴是它对 DCN-v2 #9 的 click GAUC 差（点估计；显著性见 EXPERIMENT_LOG 各行）。蓝 = tab1，橙 = random。</p>
+    <figure>
+      <svg id="f2"></svg>
+      <div class="legend"><span><i style="background:var(--s1)"></i>tab1 − #9（#9 = 0.6536）</span><span><i style="background:var(--s2)"></i>random − #9（#9 = 0.6252）</span></div>
+      <figcaption><b>读法：</b>N=10 ≥ N=50 > N=200；DIN 与均值池化在每个 N 上都打平或略差；只用点击流（删掉"划走"）比不用序列还差；历史元素去掉 video_id 更好（train / test 历史的 vid 词表覆盖 72% vs 12%）。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2><span class="no">03</span>多目标：主任务无损，稀疏的 like 被拖累</h2>
+    <p>每个标签用多任务模型自己的头打分，与同一输入的单任务模型做配对比较（test tab1，95% 区间）。区间不跨 0 的点为实心。</p>
+    <figure>
+      <svg id="f3"></svg>
+      <figcaption><b>读法：</b>click / long_view 在所有结构上都在 ±0.0013 内；like 全部显著下降，PLE（每个任务有专属专家）伤得最少；follow 只有 572 个用户，区间宽，只有 PLE 的点估计为正。ESMM 对 long_view 没有帮助。</figcaption>
+    </figure>
+    <div class="tablewrap" style="margin-top:18px">
+      <table>
+        <thead><tr><th>融合权重 (click, lv, like)，score = Σ w·log p</th><th>tab1 click</th><th>tab1 lv</th><th>tab1 like</th><th>tab1 均值</th><th>random 均值</th></tr></thead>
+        <tbody>
+          <tr><td>只用 click 头 (1, 0, 0)</td><td>0.6616</td><td>0.6631</td><td>0.4933</td><td>0.6060</td><td>0.5827</td></tr>
+          <tr class="best"><td>valid 上选出 (1, 0.5, 0.25)</td><td>0.6496</td><td>0.6593</td><td>0.5351</td><td>0.6147</td><td>0.5858</td></tr>
+          <tr><td>random 上选出 (1, 0, 0.25)（random 列为样本内）</td><td>0.6317</td><td>0.6215</td><td>0.5776</td><td>0.6103</td><td>0.5883</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="no">04</span>无偏集的落差：视频池 vs 选择</h2>
+    <p>test tab1 里有 4,693 条曝光的视频恰好属于 random 池。同一个模型在三个集合上：tab1 全部、tab1 ∩ random 池视频、random。</p>
+    <figure>
+      <div class="panels">
+        <div class="panel"><h3>click GAUC（95% 区间）</h3><p class="note">中间一列与 random 重合：排序难在视频本身</p><svg id="f4a"></svg></div>
+        <div class="panel"><h3>校准比 = 预测均值 / 实际点击率</h3><p class="note">中间一列仍 ≈ 1：高估来自"推给了谁"</p><svg id="f4b"></svg></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>tab1 全部</span><span><i style="background:var(--s3)"></i>tab1 ∩ random 池视频</span><span><i style="background:var(--s2)"></i>random</span></div>
+      <figcaption><b>读法：</b>random 池视频在 train 里中位只出现 2 次、30% 从未出现，由策略推送时 GAUC 已经掉到 random 的水平；但策略只把它们推给预判会喜欢的人，模型在那里是校准的（1.05），换成随机用户就高估 2.6–2.7 倍。用视频流行度做倾向性的 IPS：α=0.5 random +0.0003、α=1 −0.0039，校准比 2.65 → 2.58。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2><span class="no">05</span>有偏与无偏给出的模型排名</h2>
+    <p>Day 1–5 的 26 个 click 模型（各自的 click 头）。Spearman 0.731：模型类别的顺序一致，头部互相换位。</p>
+    <figure>
+      <svg id="f5"></svg>
+      <div class="legend"><span><i style="background:var(--s4)"></i>Day 1 GBDT</span><span><i style="background:var(--s1)"></i>Day 2 深度 CTR</span><span><i style="background:var(--s3)"></i>Day 3 序列</span><span><i style="background:var(--s2)"></i>Day 4–5 多目标 / IPS</span></div>
+      <figcaption><b>读法：</b>横轴 tab1、纵轴 random。右上角一团是 Day 3–5 的模型，彼此的差在 random 的配对区间（±0.003–0.006）内：有偏集能选对模型类别，选不出同类里的第一名。</figcaption>
+    </figure>
+  </section>
+
+  <div class="foot">
+    <p>数据来自 runs/ 下各运行的 metrics.json 与 scripts/seq_state_vs_match.py、mtl_compare.py、fusion_search.py、bias_analysis.py、bias_scatter.py 的输出；配对区间均为用户 bootstrap（按请求分组时为请求 bootstrap）。</p>
+    <p>方案与逐条预期对照：DIN_SEQ.zh-CN.md §7、MTL.zh-CN.md §7、DEBIAS.zh-CN.md §5；总结：WRITEUP.zh-CN.md。</p>
+  </div>
+</main>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const tip = document.getElementById("tip");
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const txt = (s, attrs, parent) => { const e = el("text", attrs, parent); e.textContent = s; return e; };
+  const f4 = (x) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(4);
+  const showTip = (ev, title, rows) => {
+    tip.innerHTML = `<div class="t">${title}</div>` + rows.map(([k, v]) => `<div class="r"><span>${k}</span><span>${v}</span></div>`).join("");
+    tip.style.display = "block";
+    const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px";
+  };
+  const hideTip = () => { tip.style.display = "none"; };
+  const hover = (node, title, rows) => { node.addEventListener("mousemove", (e) => showTip(e, title, rows)); node.addEventListener("mouseleave", hideTip); };
+
+  // Horizontal dot-and-interval chart. rows: [{label, pts:[{v, lo?, hi?, color, name}]}]
+  function dotRows(svg, rows, { min, max, ticks, left = 190, width = 1000, rowH = 30, zero = 0, fmt = f4 }) {
+    const H = rows.length * rowH + 30;
+    svg.setAttribute("viewBox", `0 0 ${width} ${H}`);
+    const x = (v) => left + (v - min) / (max - min) * (width - left - 20);
+    for (const t of ticks) {
+      el("line", { x1: x(t), x2: x(t), y1: 4, y2: H - 22, stroke: t === zero ? "var(--zero)" : "var(--grid)", "stroke-width": 1 }, svg);
+      txt(fmt === f4 ? (t === 0 ? "0" : f4(t).replace(/0+$/, "")) : String(t), { x: x(t), y: H - 6, "text-anchor": "middle" }, svg);
+    }
+    rows.forEach((r, i) => {
+      const cy = 18 + i * rowH;
+      txt(r.label, { x: left - 12, y: cy + 4, "text-anchor": "end", class: "lab" }, svg);
+      const n = r.pts.length;
+      r.pts.forEach((p, j) => {
+        const y = cy + (n > 1 ? (j - (n - 1) / 2) * 8 : 0);
+        if (p.lo !== undefined) el("line", { x1: x(p.lo), x2: x(p.hi), y1: y, y2: y, stroke: p.color, "stroke-width": 2, "stroke-linecap": "round" }, svg);
+        const solid = p.lo === undefined || p.lo > zero || p.hi < zero;
+        el("circle", { cx: x(p.v), cy: y, r: 5, fill: solid ? p.color : "var(--bg)", stroke: p.color, "stroke-width": 2 }, svg);
+      });
+      const hit = el("rect", { x: 0, y: cy - rowH / 2, width, height: rowH, class: "hit" }, svg);
+      hover(hit, r.label, r.pts.map((p) => [p.name, fmt(p.v) + (p.lo !== undefined ? ` [${fmt(p.lo)}, ${fmt(p.hi)}]` : "")]));
+    });
+  }
+
+  // 01a: by user vs by request
+  dotRows(document.getElementById("f1a"), [
+    { label: "click", pts: [{ v: 0.0077, lo: 0.0068, hi: 0.0088, color: "var(--s1)", name: "按用户" }, { v: -0.0004, lo: -0.0011, hi: 0.0002, color: "var(--s3)", name: "按请求" }] },
+    { label: "long_view", pts: [{ v: 0.0087, lo: 0.0077, hi: 0.0098, color: "var(--s1)", name: "按用户" }, { v: 0.0008, lo: 0.0001, hi: 0.0015, color: "var(--s3)", name: "按请求" }] },
+  ], { min: -0.002, max: 0.010, ticks: [-0.002, 0, 0.002, 0.004, 0.006, 0.008, 0.010], left: 110, width: 520, rowH: 40 });
+  const fx = (v) => v.toFixed(3);
+  dotRows(document.getElementById("f1b"), [
+    { label: "最近 10 条点击率", pts: [{ v: 0.580, color: "var(--s1)", name: "按用户" }, { v: 0.500, color: "var(--s3)", name: "按请求" }] },
+    { label: "最近 10 条同 tag 占比", pts: [{ v: 0.534, color: "var(--s1)", name: "按用户" }, { v: 0.534, color: "var(--s3)", name: "按请求" }] },
+  ], { min: 0.48, max: 0.60, ticks: [0.48, 0.5, 0.52, 0.54, 0.56, 0.58, 0.6], left: 150, width: 520, rowH: 40, zero: 0.5, fmt: fx });
+
+  // 02: sequence ablation vs #9
+  const B = [0.6536, 0.6252];
+  const abl = [
+    ["#16 只加目标 item，无历史", 0.6528, 0.6282], ["#22 DIN 点击流 N=50", 0.6433, 0.6119],
+    ["#20 DIN N=200（含 vid）", 0.6517, 0.6324], ["#21 均值 N=200（含 vid）", 0.6525, 0.6330], ["#35 DIN N=200", 0.6522, 0.6336],
+    ["#17 DIN N=50（含 vid）", 0.6590, 0.6331], ["#18 均值 N=50（含 vid）", 0.6605, 0.6356], ["#23 DIN N=50", 0.6623, 0.6353],
+    ["#19 DIN N=10（含 vid）", 0.6613, 0.6343], ["#25 均值 N=10", 0.6614, 0.6346], ["#24 DIN N=10（选用）", 0.6614, 0.6350],
+  ];
+  dotRows(document.getElementById("f2"), abl.map(([l, t, r]) => ({ label: l, pts: [
+    { v: t - B[0], color: "var(--s1)", name: `tab1 ${t.toFixed(4)} − #9` }, { v: r - B[1], color: "var(--s2)", name: `random ${r.toFixed(4)} − #9` }] })),
+    { min: -0.014, max: 0.012, ticks: [-0.012, -0.008, -0.004, 0, 0.004, 0.008, 0.012], left: 220 });
+
+  // 03: multi-task paired diffs per label (small multiples in one svg)
+  const mtl = { shared: [[-0.0003, -0.0006, 0.0001], [-0.0013, -0.0016, -0.0009], [-0.0128, -0.0226, -0.0023], [0.0006, -0.0240, 0.0260]],
+                MMoE: [[0.0008, 0.0004, 0.0012], [-0.0003, -0.0005, 0.0000], [-0.0163, -0.0258, -0.0069], [-0.0007, -0.0252, 0.0259]],
+                PLE: [[0.0002, -0.0002, 0.0005], [0.0001, -0.0002, 0.0004], [-0.0104, -0.0200, -0.0010], [0.0182, -0.0077, 0.0448]],
+                "PLE + ESMM": [[-0.0006, -0.0010, -0.0003], [-0.0006, -0.0010, -0.0003], [-0.0175, -0.0271, -0.0081], [0.0092, -0.0136, 0.0343]] };
+  const labels = ["click", "long_view", "like", "follow"], colors = ["var(--s1)", "var(--s3)", "var(--s2)", "var(--s4)"];
+  const svg3 = document.getElementById("f3");
+  const W = 1000, colW = (W - 120) / 4, rowH = 34, H3 = 4 * rowH + 60;
+  svg3.setAttribute("viewBox", `0 0 ${W} ${H3}`);
+  labels.forEach((lab, c) => {
+    const x0 = 120 + c * colW + 10, x1 = 120 + (c + 1) * colW - 14, lim = c < 2 ? 0.003 : 0.05;
+    const x = (v) => x0 + (v + lim) / (2 * lim) * (x1 - x0);
+    txt(`${lab}${c < 2 ? "（±0.003）" : "（±0.05）"}`, { x: (x0 + x1) / 2, y: 12, "text-anchor": "middle", class: "lab" }, svg3);
+    el("line", { x1: x(0), x2: x(0), y1: 22, y2: H3 - 24, stroke: "var(--zero)" }, svg3);
+    [-lim, lim].forEach((t) => txt((t > 0 ? "+" : "−") + Math.abs(t), { x: x(t), y: H3 - 8, "text-anchor": t > 0 ? "end" : "start" }, svg3));
+    txt("0", { x: x(0), y: H3 - 8, "text-anchor": "middle" }, svg3);
+    Object.entries(mtl).forEach(([arch, vals], r) => {
+      const [v, lo, hi] = vals[c], y = 36 + r * rowH, solid = lo > 0 || hi < 0;
+      el("line", { x1: x(Math.max(lo, -lim)), x2: x(Math.min(hi, lim)), y1: y, y2: y, stroke: colors[c], "stroke-width": 2, "stroke-linecap": "round" }, svg3);
+      el("circle", { cx: x(v), cy: y, r: 5, fill: solid ? colors[c] : "var(--bg)", stroke: colors[c], "stroke-width": 2 }, svg3);
+      const hit = el("rect", { x: x0 - 6, y: y - rowH / 2, width: x1 - x0 + 12, height: rowH, class: "hit" }, svg3);
+      hover(hit, `${arch} − 单任务：${lab}`, [["差", f4(v)], ["95% 区间", `[${f4(lo)}, ${f4(hi)}]`]]);
+      if (c === 0) txt(arch, { x: 108, y: y + 4, "text-anchor": "end", class: "lab" }, svg3);
+    });
+  });
+
+  // 04: pool vs selection
+  const dec = [
+    ["LightGBM #5", [[0.6523, 0.6492, 0.6554], [0.6187, 0.5983, 0.6418], [0.6180, 0.6076, 0.6291]], [1.03, 1.06, 2.70]],
+    ["DCN-v2 #9", [[0.6536], [0.6273], [0.6252]], [1.00, 1.03, 2.61]],
+    ["DIN #24", [[0.6614, 0.6582, 0.6643], [0.6395, 0.6192, 0.6601], [0.6350, 0.6245, 0.6451]], [1.02, 1.05, 2.65]],
+  ];
+  const sets = ["tab1 全部", "tab1 ∩ random 池视频", "random"], scol = ["var(--s1)", "var(--s3)", "var(--s2)"];
+  dotRows(document.getElementById("f4a"), dec.map(([m, g]) => ({ label: m, pts: g.map((a, j) => ({ v: a[0], lo: a[1], hi: a[2], color: scol[j], name: sets[j] })) })),
+    { min: 0.59, max: 0.67, ticks: [0.59, 0.61, 0.63, 0.65, 0.67], left: 110, width: 520, rowH: 44, zero: -1, fmt: fx });
+  // calibration: bars from 0, one group per model
+  const svg4 = document.getElementById("f4b"), W4 = 520, H4 = 3 * 44 + 30, L4 = 110;
+  svg4.setAttribute("viewBox", `0 0 ${W4} ${H4}`);
+  const xc = (v) => L4 + v / 3 * (W4 - L4 - 30);
+  [0, 1, 2, 3].forEach((t) => { el("line", { x1: xc(t), x2: xc(t), y1: 4, y2: H4 - 22, stroke: t === 1 ? "var(--zero)" : "var(--grid)" }, svg4); txt(String(t), { x: xc(t), y: H4 - 6, "text-anchor": "middle" }, svg4); });
+  dec.forEach(([m, , cal], i) => {
+    const cy = 18 + i * 44;
+    txt(m, { x: L4 - 12, y: cy + 4, "text-anchor": "end", class: "lab" }, svg4);
+    cal.forEach((v, j) => {
+      const y = cy - 10 + j * 8;
+      el("rect", { x: xc(0), y, width: Math.max(xc(v) - xc(0), 1), height: 6, rx: 2, fill: scol[j] }, svg4);
+    });
+    txt(cal[2].toFixed(2) + "×", { x: xc(cal[2]) + 6, y: cy + 8, class: "val" }, svg4);
+    const hit = el("rect", { x: 0, y: cy - 22, width: W4, height: 44, class: "hit" }, svg4);
+    hover(hit, m + " 校准比", cal.map((v, j) => [sets[j], v.toFixed(2)]));
+  });
+
+  // 05: scatter of all click models
+  const pts = [{"run": "20261014_153646_b1_lgbm_f1_is_click", "stage": "Day 1", "tab1": 0.6523209296058767, "random": 0.6179609094742142, "feature_set": "F1"}, {"run": "20261022_143557_d2_mlp_f1_is_click", "stage": "Day 2", "tab1": 0.6545459827525929, "random": 0.6219705334833056, "feature_set": "F1"}, {"run": "20261022_143812_d2_deepfm_f1_is_click", "stage": "Day 2", "tab1": 0.6529069029298681, "random": 0.6222667088931549, "feature_set": "F1"}, {"run": "20261022_144035_d2_dcnv2_f1_is_click", "stage": "Day 2", "tab1": 0.653562200698564, "random": 0.6252445566070518, "feature_set": "F1"}, {"run": "20261022_144701_d2_dcnv2_f1uid_is_click", "stage": "Day 2", "tab1": 0.6548387824559886, "random": 0.6249242835920842, "feature_set": "F1+uid"}, {"run": "20261022_144915_d2_dcnv2_f1uidaid_is_click", "stage": "Day 2", "tab1": 0.6536253074870126, "random": 0.6253148942021621, "feature_set": "F1+uid+aid"}, {"run": "20261022_145140_d2_dcnv2_f1uidaidvid_is_click", "stage": "Day 2", "tab1": 0.6532312965742062, "random": 0.6266712856139603, "feature_set": "F1+uid+aid+vid"}, {"run": "20261022_145416_d2_dcnv2_f1_d8_is_click", "stage": "Day 2", "tab1": 0.653248215152414, "random": 0.6241350772472031, "feature_set": "F1"}, {"run": "20261022_145611_d2_dcnv2_f1_d32_is_click", "stage": "Day 2", "tab1": 0.6543991259465441, "random": 0.6262680961106823, "feature_set": "F1"}, {"run": "20261023_142454_d3_none_vidaidtag_is_click", "stage": "Day 3", "tab1": 0.6527688972450598, "random": 0.6282398480807667, "feature_set": "F1+vid+aid+tag"}, {"run": "20261023_142703_d3_din_all_n50_is_click", "stage": "Day 3", "tab1": 0.6590110933263904, "random": 0.6330980852470369, "feature_set": "F2[all,N=50,vid+aid+tag]"}, {"run": "20261023_143030_d3_mean_all_n50_is_click", "stage": "Day 3", "tab1": 0.6604847966580908, "random": 0.6356208753077817, "feature_set": "F2[all,N=50,vid+aid+tag]"}, {"run": "20261023_143256_d3_din_all_n10_is_click", "stage": "Day 3", "tab1": 0.6613076260288884, "random": 0.6343281847730062, "feature_set": "F2[all,N=10,vid+aid+tag]"}, {"run": "20261023_144540_d3_din_all_n200_is_click", "stage": "Day 3", "tab1": 0.651714486332146, "random": 0.6324276593585663, "feature_set": "F2[all,N=200,vid+aid+tag]"}, {"run": "20261023_145210_d3_mean_all_n200_is_click", "stage": "Day 3", "tab1": 0.6525469728852711, "random": 0.632997821997346, "feature_set": "F2[all,N=200,vid+aid+tag]"}, {"run": "20261023_145530_d3_din_clicked_n50_is_click", "stage": "Day 3", "tab1": 0.6433121216384485, "random": 0.6118532377755604, "feature_set": "F2[clicked,N=50,vid+aid+tag]"}, {"run": "20261023_145833_d3_din_all_n50_aidtag_is_click", "stage": "Day 3", "tab1": 0.6622961017771318, "random": 0.6352987737018201, "feature_set": "F2[all,N=50,aid+tag]"}, {"run": "20261023_150209_d3_din_all_n10_aidtag_is_click", "stage": "Day 3", "tab1": 0.6613761682178457, "random": 0.6349698941493871, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_150442_d3_mean_all_n10_aidtag_is_click", "stage": "Day 3", "tab1": 0.6614159505481388, "random": 0.6345839194097636, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_151035_d4_mmoe_4t", "stage": "Day 4", "tab1": 0.6621897090024039, "random": 0.6357442718648645, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_152109_d4_shared_4t", "stage": "Day 4", "tab1": 0.6611157884354977, "random": 0.6354290940978213, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_152433_d4_ple_4t", "stage": "Day 4", "tab1": 0.661557468538922, "random": 0.6366231883365446, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_153053_d4_ple_esmm_4t", "stage": "Day 4", "tab1": 0.6607550476802345, "random": 0.6355919263121217, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_154339_d5_ips_a05_is_click", "stage": "Day 5", "tab1": 0.6607484136779064, "random": 0.6352715685167715, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_154647_d5_ips_a10_is_click", "stage": "Day 5", "tab1": 0.6593454075245718, "random": 0.6310809860520118, "feature_set": "F2[all,N=10,aid+tag]"}, {"run": "20261023_154936_d3_din_all_n200_aidtag_is_click", "stage": "Day 3", "tab1": 0.6521801892444703, "random": 0.6335582707663366, "feature_set": "F2[all,N=200,aid+tag]"}];
+  const svg5 = document.getElementById("f5"), W5 = 1000, H5 = 460, L5 = 60, B5 = 40;
+  svg5.setAttribute("viewBox", `0 0 ${W5} ${H5}`);
+  const xs = (v) => L5 + (v - 0.640) / (0.665 - 0.640) * (W5 - L5 - 20), ys = (v) => (H5 - B5) - (v - 0.605) / (0.640 - 0.605) * (H5 - B5 - 14);
+  for (let t = 0.640; t <= 0.6651; t += 0.005) { el("line", { x1: xs(t), x2: xs(t), y1: 10, y2: H5 - B5, stroke: "var(--grid)" }, svg5); txt(t.toFixed(3), { x: xs(t), y: H5 - B5 + 16, "text-anchor": "middle" }, svg5); }
+  for (let t = 0.605; t <= 0.6401; t += 0.005) { el("line", { x1: L5, x2: W5 - 20, y1: ys(t), y2: ys(t), stroke: "var(--grid)" }, svg5); txt(t.toFixed(3), { x: L5 - 8, y: ys(t) + 4, "text-anchor": "end" }, svg5); }
+  txt("click GAUC，test tab1（有偏）", { x: (L5 + W5) / 2, y: H5 - 4, "text-anchor": "middle", class: "lab" }, svg5);
+  txt("random（无偏）", { x: L5 + 6, y: 22, class: "lab" }, svg5);
+  const stageColor = (s) => s === "Day 1" ? "var(--s4)" : s === "Day 2" ? "var(--s1)" : s === "Day 3" ? "var(--s3)" : "var(--s2)";
+  pts.forEach((p) => {
+    const c = el("circle", { cx: xs(p.tab1), cy: ys(p.random), r: 6, fill: stageColor(p.stage), stroke: "var(--bg)", "stroke-width": 2 }, svg5);
+    const hit = el("circle", { cx: xs(p.tab1), cy: ys(p.random), r: 12, class: "hit" }, svg5);
+    hover(hit, p.run.slice(16), [["tab1", p.tab1.toFixed(4)], ["random", p.random.toFixed(4)], ["特征集", p.feature_set]]);
+  });
+  const ann = [["LightGBM #5", 0.6523, 0.6180], ["DCN-v2 #9", 0.6536, 0.6252], ["DIN #24", 0.6614, 0.6350], ["点击流 #22", 0.6433, 0.6119]];
+  ann.forEach(([s, a, b]) => { txt(s, { x: xs(a) + 10, y: ys(b) + 4, class: "lab" }, svg5); });
+})();
+</script>
+</body></html>

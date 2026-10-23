@@ -1,0 +1,2 @@
+{"name": "b0_author_ctr", "label": "is_click", "feature_set": "F1",
+ "model": {"type": "column", "column": "author_ctr_all"}, "eval": {"bootstrap": 1000}}

@@ -1,0 +1,2 @@
+{"name": "b0_tab_prior", "label": "is_click", "feature_set": "F1",
+ "model": {"type": "column", "column": "tab_prior_click"}, "eval": {"bootstrap": 1000}}

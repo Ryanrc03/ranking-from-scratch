@@ -1,0 +1,41 @@
+{
+ "name": "d4_shared_4t",
+ "stage": "Day 4",
+ "label": "is_click",
+ "feature_set": "F1",
+ "model": {
+  "type": "mtl",
+  "dim": 16,
+  "dropout": 0.1,
+  "lr": 0.001,
+  "batch_size": 4096,
+  "epochs": 3,
+  "evals_per_epoch": 4,
+  "patience": 4,
+  "seed": 0,
+  "pooling": "din",
+  "stream": "all",
+  "seq_len": 10,
+  "item_fields": [
+   "author_id",
+   "tag_first"
+  ],
+  "arch": "shared",
+  "expert_hidden": [
+   512,
+   256
+  ],
+  "tower_hidden": [
+   128
+  ]
+ },
+ "eval": {
+  "bootstrap": 1000
+ },
+ "labels": [
+  "is_click",
+  "long_view",
+  "is_like",
+  "is_follow"
+ ]
+}

@@ -1,0 +1,4 @@
+{"name": "b1_lgbm_f1_long_view", "label": "long_view", "feature_set": "F1",
+ "model": {"type": "lgbm", "params": {"num_leaves": 127, "learning_rate": 0.05, "min_data_in_leaf": 200, "num_threads": 16},
+           "num_rounds": 2000, "early_stopping": 50},
+ "eval": {"bootstrap": 1000}}
