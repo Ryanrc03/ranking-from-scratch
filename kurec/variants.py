@@ -4,7 +4,7 @@ summary(): per metric, mean and std over the seeds' metrics.json. compare(): pai
 GAUC(baseline) on the seed-averaged scores; on test tab 1 also grouped by request, resampling whole users.
 
 The user bootstrap does not cover training-seed noise: two disjoint seed subsets of the same config differ
-"significantly" on it (docs/MODULES.zh-CN.md §3.1). So every diff also carries seed_se = sigma * sqrt(1/n_a + 1/n_b),
+"significantly" on it (docs/MODULES.zh-CN.md §3.1). So every diff also carries seed_se = sigma * sqrt(1/n + 1/n) (both sides average n seeds),
 sigma = the baseline's seed std of that metric, and [lo_all, hi_all] = diff +- sqrt(bootstrap half width^2 +
 (1.96 seed_se)^2); `significant` uses this combined interval.
 """
@@ -80,8 +80,11 @@ def compare(base_runs: list[Path], runs: list[Path], set_name: str, labels=("is_
     """{label: {"user": {diff, lo, hi}, "request": {...} (test sets only)}} for variant - baseline."""
     from kurec.train import request_ids
 
+    # averaging k seeds' scores is a k-model ensemble and lifts GAUC by itself, so both sides average the same number
+    # of seeds (the baseline's first len(runs)); all baseline seeds still estimate the seed noise
+    paired_base = base_runs[:len(runs)]
     a = averaged(runs, set_name, labels, processed_dir)
-    b = averaged(base_runs, set_name, labels, processed_dir).select("row_id", *[pl.col(f"s_{lab}").alias(f"b_{lab}") for lab in labels])
+    b = averaged(paired_base, set_name, labels, processed_dir).select("row_id", *[pl.col(f"s_{lab}").alias(f"b_{lab}") for lab in labels])
     df = a.join(b, on="row_id", how="inner", maintain_order="left")
     assert df.height == a.height, "variants were scored on different rows"
     user = df["user_id"].to_numpy()
@@ -91,7 +94,7 @@ def compare(base_runs: list[Path], runs: list[Path], set_name: str, labels=("is_
     def cell(lab, field, d, lo, hi):
         v = np.array([x[lab].get(field) for x in base_res], dtype=np.float64)
         v = v[~np.isnan(v)]
-        se = float(v.std(ddof=1) * np.sqrt(1 / len(runs) + 1 / len(base_runs))) if v.size > 1 else 0.0
+        se = float(v.std(ddof=1) * np.sqrt(1 / len(runs) + 1 / len(paired_base))) if v.size > 1 else 0.0
         hw = np.sqrt(((hi - lo) / 2) ** 2 + (1.96 * se) ** 2)
         return {"diff": d, "lo": lo, "hi": hi, "seed_se": se, "lo_all": d - hw, "hi_all": d + hw,
                 "significant": bool(d - hw > 0 or d + hw < 0)}

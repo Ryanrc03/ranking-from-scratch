@@ -84,3 +84,14 @@ def test_compare_widens_the_bootstrap_interval_by_the_seed_noise(setup):
     assert out["seed_se"] == pytest.approx(se)
     assert out["hi_all"] - out["lo_all"] == pytest.approx(2 * np.sqrt(hw ** 2 + (1.96 * se) ** 2))
     assert out["significant"] == (out["lo_all"] > 0 or out["hi_all"] < 0)
+
+
+def test_compare_averages_the_same_number_of_baseline_seeds(setup):
+    root, runs, frame, preds = setup
+    base = variants.seed_runs("base", runs)
+    out = variants.compare(base, variants.seed_runs("better", runs)[:2], "test_tab1", labels=("is_click",), processed_dir=root, n_boot=20)
+    pa = np.mean([preds[("better", s)] for s in range(2)], axis=0)
+    pb = np.mean([preds[("base", s)] for s in range(2)], axis=0)  # seeds 0, 1 of the baseline only
+    y, u = frame["is_click"].to_numpy(), frame["user_id"].to_numpy()
+    assert out["is_click"]["user"]["diff"] == pytest.approx(gauc(y, pa, u) - gauc(y, pb, u), abs=1e-6)
+    assert out["is_click"]["user"]["seed_se"] == pytest.approx(0.01 * np.sqrt(1 / 2 + 1 / 2))
