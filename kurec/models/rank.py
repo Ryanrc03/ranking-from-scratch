@@ -530,6 +530,123 @@ class MultiTask(nn.Module):
         return torch.stack(logits, dim=1)
 
 
+def expert(in_dim: int, hidden, dropout: float, act: str = "relu") -> tuple[nn.Sequential, int]:
+    """An expert MLP; act swish_bn = Linear -> BatchNorm -> Swish per layer (HoME's fix for dead ReLU experts)."""
+    if act == "relu":
+        return mlp(in_dim, hidden, dropout)
+    layers = []
+    for h in hidden:
+        layers += [nn.Linear(in_dim, h), nn.BatchNorm1d(h), nn.SiLU(), nn.Dropout(dropout)]
+        in_dim = h
+    return nn.Sequential(*layers), in_dim
+
+
+class Extraction(nn.Module):
+    """Generalised PLE (Tang et al. 2020) for the multi-task ablations:
+
+    levels    stacked CGC levels; below the last, a shared gate over all experts feeds the next level's shared path
+    groups    HoME-lite (Wang et al. 2024): task groups (e.g. [[click, lv], [like, follow]]) with n_group experts per
+              group; a task gates over its specific, its group's and the global shared experts
+    expert_act  "swish_bn" for BN + Swish experts (HoME)
+    task_emb  STEM-lite (Su et al. 2023): tasks with their own embedding tables; the extra vector is appended to the
+              task's input at level 1; other tasks see those experts only through a stop-gradient (all-forward,
+              task-specific-backward), so the tables receive that task's gradient only
+    """
+
+    def __init__(self, in_dim: int, n_tasks: int, cfg: dict, dropout: float, gate_ctx: int = 0, gate_cfg=None,
+                 task_in_dims=None):
+        super().__init__()
+        self.n_tasks, self.levels = n_tasks, int(cfg.get("levels", 1))
+        n_shared, n_specific = int(cfg.get("n_experts", 2)), int(cfg.get("n_specific", 1))
+        self.groups = [list(g) for g in (cfg.get("groups") or [])]
+        n_group = int(cfg.get("n_group", 1)) if self.groups else 0
+        hidden, act = cfg.get("expert_hidden", (512, 256)), cfg.get("expert_act", "relu")
+        task_in = [in_dim + d for d in (task_in_dims or [0] * n_tasks)]
+        self.stop_tasks = {t for t, d in enumerate(task_in_dims or []) if d}  # AFTB: their experts reach others detached
+        self.experts, self.gates, self.shared_gates, self._ids = nn.ModuleList(), nn.ModuleList(), nn.ModuleList(), []
+        out = None
+        for lv in range(self.levels):
+            t_in = task_in if lv == 0 else [out] * n_tasks
+            s_in = in_dim if lv == 0 else out
+            ids = {"task": [], "group": [], "shared": []}
+            level = nn.ModuleList()
+
+            def add(d):
+                nonlocal out
+                e, out = expert(d, hidden, dropout, act)
+                level.append(e)
+                return len(level) - 1
+
+            for t in range(n_tasks):
+                ids["task"].append([add(t_in[t]) for _ in range(n_specific)])
+            for _ in self.groups:
+                ids["group"].append([add(s_in) for _ in range(n_group)])
+            ids["shared"] = [add(s_in) for _ in range(n_shared)]
+            self.experts.append(level)
+            self._ids.append(ids)
+            self.gates.append(nn.ModuleList([nn.Linear(t_in[t], len(self.task_expert_ids(lv, t))) for t in range(n_tasks)]))
+            if lv < self.levels - 1:
+                self.shared_gates.append(nn.Linear(s_in, len(level)))
+        towers = [mlp(out, cfg.get("tower_hidden", (128,)), dropout) for _ in range(n_tasks)]
+        self.towers = nn.ModuleList([t for t, _ in towers])
+        self.heads = nn.ModuleList([nn.Linear(towers[0][1], 1) for _ in range(n_tasks)])
+        self.tower_gates = None
+        if gate_ctx:
+            hid = int(gate_cfg.get("hidden", 64))
+            self.tower_gates = nn.ModuleList([nn.ModuleList([GateNU(gate_ctx, w, hid) for w in tower_widths(t)]) for t in self.towers])
+
+    def shared_ids(self, lv: int) -> list[int]:
+        return self._ids[lv]["shared"]
+
+    def task_expert_ids(self, lv: int, t: int) -> list[int]:
+        ids = self._ids[lv]
+        group = [i for k, g in enumerate(self.groups) if t in g for i in ids["group"][k]]
+        return ids["task"][t] + group + ids["shared"]
+
+    def mix(self, x, task_extra=None):
+        task_x = [x if task_extra is None or task_extra[t] is None else torch.cat([x, task_extra[t]], dim=1) for t in range(self.n_tasks)]
+        shared_x = x
+        gates_out = []
+        for lv in range(self.levels):
+            level, ids = self.experts[lv], self._ids[lv]
+            outs = {}
+            for t in range(self.n_tasks):
+                for i in ids["task"][t]:
+                    outs[i] = level[i](task_x[t])
+            for i in [i for g in ids["group"] for i in g] + ids["shared"]:
+                outs[i] = level[i](shared_x)
+            new_task_x = []
+            gates_out = []
+            for t in range(self.n_tasks):
+                g = torch.softmax(self.gates[lv][t](task_x[t]), dim=-1)
+                stack = torch.stack([outs[i] for i in self.task_expert_ids(lv, t)], dim=1)
+                new_task_x.append((g.unsqueeze(-1) * stack).sum(1))
+                gates_out.append(g)
+            if lv < self.levels - 1:
+                g = torch.softmax(self.shared_gates[lv](shared_x), dim=-1)
+                own = {i: t for t in self.stop_tasks for i in ids["task"][t]}
+                stack = torch.stack([outs[i].detach() if i in own else outs[i] for i in range(len(level))], dim=1)
+                shared_x = (g.unsqueeze(-1) * stack).sum(1)
+            task_x = new_task_x
+        return list(zip(gates_out, task_x))
+
+    def forward(self, x, ctx=None, task_extra=None):
+        gates = self.tower_gates if self.tower_gates is not None else [None] * self.n_tasks
+        mixed = self.mix(x, task_extra)
+        return torch.stack([self.heads[t](run_tower(self.towers[t], h, gates[t], ctx)).squeeze(-1) for t, (_, h) in enumerate(mixed)], dim=1)
+
+
+EXTENDED_KEYS = ("levels", "groups", "expert_act", "task_emb")
+
+
+def mtl_layer(cfg: dict):
+    """The ple type uses the generalised Extraction only when an extension is configured; plain ple stays MultiTask,
+    which reproduces kurec.models.mtl."""
+    if cfg["type"] == "ple" and any(cfg.get(k) not in (None, 1, "relu", [], False) for k in EXTENDED_KEYS):
+        return Extraction
+    return MTL_LAYERS[cfg["type"]]
+
+
 MTL_LAYERS = {"single": SingleTask, "shared": MultiTask, "mmoe": MultiTask, "ple": MultiTask}
 
 # ---------------------------------------------------------------------------------------------------------- model
@@ -599,7 +716,17 @@ class RankModel(nn.Module):
                 self.x0_gate = GateNU(ctx_dim, at, int(gate.get("hidden", 64)))
         m = dict(spec.get("mtl") or {"type": "single"})
         tower_ctx = ctx_dim if self.gate_type in ("ppnet", "pepnet") else 0
-        self.mtl = MTL_LAYERS[m["type"]](self.backbone.out_dim, n_tasks, m, dropout, gate_ctx=tower_ctx, gate_cfg=gate)
+        layer = mtl_layer(m)
+        if layer is Extraction:
+            # STEM-lite: own embedding tables (base + target item fields) for the listed tasks
+            te = m.get("task_emb") or []
+            te = list(range(n_tasks)) if te is True else [int(t) for t in te]
+            self.task_emb_tasks = te
+            self.task_emb = nn.ModuleList([FieldEmbedding(list(cardinalities) + list(item_cardinalities), dim) for _ in te])
+            extra = [(self.n_base + self.n_item) * dim if t in te else 0 for t in range(n_tasks)]
+            self.mtl = layer(self.backbone.out_dim, n_tasks, m, dropout, gate_ctx=tower_ctx, gate_cfg=gate, task_in_dims=extra)
+        else:
+            self.mtl = layer(self.backbone.out_dim, n_tasks, m, dropout, gate_ctx=tower_ctx, gate_cfg=gate)
         longest = max([getattr(s, "len", 0) for s in self.seq] + [1])
         self.predict_batch_size = int(min(1 << 16, max(1024, (1 << 20) // longest)))
 
@@ -618,14 +745,25 @@ class RankModel(nn.Module):
             parts.append(self.gate_id_emb(cat[:, self.n_base + self.n_item:]).flatten(1))
         return torch.cat(parts, dim=1)
 
+    def task_inputs(self, cat):
+        if not getattr(self, "task_emb_tasks", None):
+            return None
+        out = [None] * self.mtl.n_tasks
+        for t, emb in zip(self.task_emb_tasks, self.task_emb):
+            out[t] = emb(cat[:, :self.n_base + self.n_item]).flatten(1)
+        return out
+
     def forward(self, cat, dense, ptr):
         x0 = self.encode(cat, dense, ptr)
-        if not self.gate_type:
-            return self.mtl(self.backbone(x0))
-        ctx = self.gate_context(x0, cat)
-        if self.gate_type in ("lhuc", "pepnet"):
-            x0 = x0 * self.x0_gate(ctx)
-        return self.mtl(self.backbone(x0), ctx)
+        ctx = None
+        if self.gate_type:
+            ctx = self.gate_context(x0, cat)
+            if self.gate_type in ("lhuc", "pepnet"):
+                x0 = x0 * self.x0_gate(ctx)
+        z = self.backbone(x0)
+        if isinstance(self.mtl, Extraction):
+            return self.mtl(z, ctx, self.task_inputs(cat))
+        return self.mtl(z) if ctx is None else self.mtl(z, ctx)
 
     @torch.no_grad()
     def gate_weights(self, cat, dense, ptr) -> torch.Tensor:

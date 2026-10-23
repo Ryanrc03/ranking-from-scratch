@@ -126,6 +126,25 @@ def popularity_weights(video_ids: np.ndarray, alpha: float = 0.5, clip: float | 
     return w.astype(np.float32)
 
 
+def listwise_loss(logit: torch.Tensor, y: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
+    """In-request listwise loss (ListNet-style softmax cross-entropy, Cao et al. 2007): within each group (request) that
+    has both a positive and a negative, -mean over its positives of log softmax(logits of the group); averaged over
+    those groups. 0 when no group qualifies."""
+    uniq, inv = torch.unique(g, return_inverse=True)
+    G = uniq.numel()
+    mx = torch.full((G,), -torch.inf, device=logit.device, dtype=logit.dtype).scatter_reduce(0, inv, logit.detach(), "amax")
+    z = logit - mx[inv]
+    denom = torch.zeros(G, device=logit.device, dtype=logit.dtype).index_add(0, inv, torch.exp(z))
+    logp = z - torch.log(denom[inv])
+    npos = torch.zeros(G, device=logit.device, dtype=logit.dtype).index_add(0, inv, y)
+    n = torch.bincount(inv, minlength=G).to(logit.dtype)
+    valid = (npos > 0) & (npos < n)
+    if not bool(valid.any()):
+        return logit.sum() * 0.0
+    sel = (y > 0) & valid[inv]
+    return -(logp[sel] / npos[inv][sel]).sum() / valid.sum()
+
+
 def _device(device):
     return torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
@@ -166,17 +185,28 @@ def _valid_metrics(vy, p) -> dict:
 
 
 def fit(model: nn.Module, stream, valid, label_col, lr: float = 1e-3, epochs: int = 3, evals_per_epoch: int = 4,
-        patience: int = 4, weight_decay: float = 0.0, device=None, log_fn=print):
+        patience: int = 4, weight_decay: float = 0.0, device=None, log_fn=print, loss: dict | None = None):
     """Train with Adam/BCE; evaluate valid AUC evals_per_epoch times per epoch; return (best model, info).
 
     valid = (cat, dense, y, *extra); stream batches = (cat, dense, y, *extra), extra passed to the model after dense.
     label_col: one column of the stream's y, or a list of columns for a multi-task model with one logit per task
     (loss = sum of the per-task BCEs; checkpoint chosen by the mean valid AUC; valid y then has those columns).
+    loss (multi-task): task_weights = per-task multipliers; uncertainty = learned weights exp(-s_t) L_t + s_t / 2
+    (Kendall et al. 2018); listwise = {"weight": w, "task": k} adds w * listwise_loss on task k's logits within the
+    stream's groups (requests; the stream must be built with groups).
     """
+    loss = dict(loss or {})
     dev = _device(device)
     model.to(dev)
     vcat, vdense, vy, *vextra = valid
-    opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
+    params = list(model.parameters())
+    log_vars = None
+    if loss.get("uncertainty"):
+        log_vars = nn.Parameter(torch.zeros(len(label_col), device=dev))
+        params.append(log_vars)
+    task_w = torch.tensor(loss["task_weights"], dtype=torch.float32, device=dev) if loss.get("task_weights") else None
+    lw = loss.get("listwise")
+    opt = torch.optim.Adam(params, lr=lr, weight_decay=weight_decay)
     loss_fn = nn.BCEWithLogitsLoss(reduction="none")
     weighted = getattr(stream, "has_weight", False)
     steps = stream.steps_per_epoch
@@ -188,19 +218,31 @@ def fit(model: nn.Module, stream, valid, label_col, lr: float = 1e-3, epochs: in
         model.train()
         for i, (c, d, y, *extra) in enumerate(stream.epoch(e), start=1):
             w = torch.from_numpy(extra.pop().astype(np.float32)).to(dev, non_blocking=True) if weighted else None
+            grp = torch.from_numpy(extra.pop().astype(np.int64)).to(dev, non_blocking=True) if getattr(stream, "has_groups", False) else None
             c = _long(c, dev)
             d = torch.from_numpy(d).to(dev, non_blocking=True)
             t = torch.from_numpy(y[:, label_col].astype(np.float32)).to(dev, non_blocking=True)
             logits = model(c, d, *[_long(x, dev) for x in extra])
             per_row = loss_fn(logits, t)
-            if per_row.ndim == 2:  # several tasks: sum of the per-task losses
-                per_row = per_row.sum(1)
-            loss = (per_row * w).mean() if w is not None else per_row.mean()
+            if per_row.ndim == 2:  # several tasks: per-task mean losses, then combined
+                per_task = (per_row * w.unsqueeze(1)).mean(0) if w is not None else per_row.mean(0)
+                if task_w is not None:
+                    per_task = per_task * task_w
+                if log_vars is not None:
+                    per_task = torch.exp(-log_vars) * per_task + log_vars / 2
+                batch_loss = per_task.sum()
+            else:
+                batch_loss = (per_row * w).mean() if w is not None else per_row.mean()
+            if lw is not None and grp is not None:
+                k = int(lw.get("task", 0))
+                lg, tg = (logits[:, k], t[:, k]) if logits.ndim == 2 else (logits, t)
+                batch_loss = batch_loss + float(lw["weight"]) * listwise_loss(lg, tg, grp)
+            loss_t = batch_loss
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            loss_t.backward()
             opt.step()
             step += 1
-            run_loss += float(loss.detach()) * t.shape[0]
+            run_loss += float(loss_t.detach()) * t.shape[0]
             run_n += t.shape[0]
             if i not in eval_at:
                 continue
@@ -228,4 +270,6 @@ def fit(model: nn.Module, stream, valid, label_col, lr: float = 1e-3, epochs: in
     info = {"history": history, "best_valid_auc": best_auc, "best_epoch": best.get("epoch"), "best_step": best.get("step"),
             "train_seconds": time.time() - t0, "steps_per_epoch": steps,
             "n_params": int(sum(p.numel() for p in model.parameters()))}
+    if log_vars is not None:
+        info["log_vars"] = log_vars.detach().cpu().tolist()
     return model, info

@@ -307,3 +307,20 @@ def test_rank_run_with_search_based_history_and_a_user_gate(synthetic):
     saved = pl.read_parquet(run_dir / "pred_random.parquet")
     (run_dir / "pred_random.parquet").unlink()
     np.testing.assert_allclose(predictions(run_dir, "random", proc)["p"].to_numpy(), saved["p"].to_numpy(), rtol=1e-5)
+
+
+def test_rank_run_with_listwise_loss_and_extended_ple(synthetic):
+    root, proc = synthetic
+    config = {"name": "r_lw", "stage": "Module study", "label": "is_click", "labels": ["is_click", "long_view", "is_like"],
+              "feature_set": "F1",
+              "model": {"type": "rank", "item_fields": ["tag_first"], "dim": 4, "dropout": 0.0, "lr": 1e-2, "batch_size": 64,
+                        "epochs": 1, "evals_per_epoch": 1, "patience": 4, "device": "cpu",
+                        "seq": [{"type": "din", "len": 4}],
+                        "mtl": {"type": "ple", "levels": 2, "groups": [[0, 1], [2]], "task_emb": [2], "n_experts": 1,
+                                "expert_hidden": [8], "tower_hidden": [4]},
+                        "loss": {"task_weights": [1, 1, 2], "listwise": {"weight": 0.5, "task": "is_click"}}},
+              "eval": {"bootstrap": 10}}
+    run_dir = run_experiment(config, processed_dir=proc, runs_dir=root / "runs")
+    m = json.loads((run_dir / "metrics.json").read_text())
+    assert m["results"]["test"]["is_click"]["auc"] > 0.55
+    assert "+loss(listwise,task_weights)" in (run_dir / "log_row.md").read_text()

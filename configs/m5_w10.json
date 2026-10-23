@@ -1,0 +1,62 @@
+{
+ "name": "m5_w10",
+ "stage": "M5",
+ "label": "is_click",
+ "labels": [
+  "is_click",
+  "long_view",
+  "is_like",
+  "is_follow"
+ ],
+ "feature_set": "F1",
+ "model": {
+  "type": "rank",
+  "dim": 16,
+  "dropout": 0.1,
+  "lr": 0.001,
+  "batch_size": 4096,
+  "epochs": 3,
+  "evals_per_epoch": 4,
+  "patience": 4,
+  "seed": 0,
+  "item_fields": [
+   "author_id",
+   "tag_first"
+  ],
+  "seq": [
+   {
+    "type": "din",
+    "stream": "all",
+    "len": 10
+   }
+  ],
+  "gate": null,
+  "backbone": {
+   "type": "dcn",
+   "layers": 3
+  },
+  "mtl": {
+   "type": "ple",
+   "n_experts": 2,
+   "n_specific": 1,
+   "expert_hidden": [
+    512,
+    256
+   ],
+   "tower_hidden": [
+    128
+   ]
+  },
+  "loss": {
+   "task_weights": [
+    1,
+    1,
+    10,
+    10
+   ]
+  }
+ },
+ "eval": {
+  "bootstrap": 1000
+ }
+}

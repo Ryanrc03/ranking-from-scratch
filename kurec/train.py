@@ -204,15 +204,22 @@ def _fit_deep(config: dict, processed_dir: Path, run_dir: Path, log) -> tuple[di
     tr = load_tensors(processed_dir, fs, "train")
     ips = m.get("ips")  # IPS with a popularity propensity (docs/DEBIAS.zh-CN.md §3); None = unweighted
     weight = None if ips is None else deep.popularity_weights(tr["meta"]["video_id"].to_numpy(), ips.get("alpha", 0.5), ips.get("clip", 10.0))
-    stream = ChunkStream(tr["cat"], tr["dense"], tr["y"], batch_size=m.get("batch_size", 4096), seed=seed, cat_cols=cols,
-                         extra=_seq_ptr(processed_dir, fs, "train", ptr_cols), weight=weight)
+    loss = dict(m.get("loss") or {})  # multi-task loss options and the in-request listwise term (kurec.models.deep.fit)
+    groups, chunk = None, 1 << 20
+    if loss.get("listwise"):
+        lw = dict(loss["listwise"])
+        lw["task"] = tasks.index(lw.get("task", label)) if tasks else 0
+        loss["listwise"] = lw
+        groups, chunk = request_ids(tr["meta"], processed_dir), tr["cat"].shape[0]  # one chunk: a request's rows are spread
+    stream = ChunkStream(tr["cat"], tr["dense"], tr["y"], batch_size=m.get("batch_size", 4096), chunk_rows=chunk, seed=seed,
+                         cat_cols=cols, extra=_seq_ptr(processed_dir, fs, "train", ptr_cols), weight=weight, groups=groups)
     va = load_tensors(processed_dir, fs, "valid", mmap=False)
     valid = (np.ascontiguousarray(va["cat"][:, cols]), va["dense"], va["y"][:, lab], *_seq_ptr(processed_dir, fs, "valid", ptr_cols))
     log(f"train rows {tr['cat'].shape[0]}, fields {len(cols)}, dense {len(enc['dense'])}, steps/epoch {stream.steps_per_epoch}, "
         f"pos_rate={np.round(valid[2].mean(0), 4)} (valid)")
     model, info = deep.fit(model, stream, valid, label_col=lab, lr=m.get("lr", 1e-3), epochs=m.get("epochs", 3),
                            evals_per_epoch=m.get("evals_per_epoch", 4), patience=m.get("patience", 4),
-                           weight_decay=m.get("weight_decay", 0.0), device=m.get("device"), log_fn=log)
+                           weight_decay=m.get("weight_decay", 0.0), device=m.get("device"), log_fn=log, loss=loss)
     if weight is not None:
         info["ips"] = {**ips, "mean": float(weight.mean()), "max": float(weight.max()), "min": float(weight.min())}
         log(f"ips weights: {info['ips']}")
@@ -329,8 +336,15 @@ def run_experiment(config: dict, processed_dir: Path = PROCESSED_DIR, runs_dir: 
 
     bootstrap = int(config.get("eval", {}).get("bootstrap", 1000))
     results: dict = {}
+    full: dict = {}  # splits -> (p, meta) of the unfiltered set: test tab 1 is filtered from test, not re-predicted
     for set_name, (splits, tab) in EVAL_SETS.items():
-        p, meta = predict_set(splits, tab)
+        key = tuple(splits)
+        if key not in full:
+            full[key] = predict_set(splits, None)
+        p, meta = full[key]
+        if tab is not None:
+            keep = (meta["tab"] == tab).to_numpy()
+            p, meta = p[keep], meta.filter(pl.Series(keep))
         scores = label_scores(config, p)
         req = None if set_name == "random" else request_ids(meta, processed_dir)  # random: one video per request
         results[set_name] = {
@@ -342,6 +356,7 @@ def run_experiment(config: dict, processed_dir: Path = PROCESSED_DIR, runs_dir: 
             write_predictions(prediction_frame(meta, p, config), run_dir / f"pred_{set_name}.parquet")
         log(f"{set_name}: n={meta.height} " + " ".join(f"gauc[{lab}]={results[set_name][lab]['gauc']:.4f}" for lab in ("is_click", "long_view")))
         del meta, p
+    del full
 
     metrics = _nan_to_none({"run_id": run_id, "label": label, "feature_set": feature_set_label(config),
                             "model": model_info, "results": results, "seconds": time.time() - log.t0})
@@ -374,6 +389,8 @@ def log_row(metrics: dict, config: dict) -> str:
         bb, head = m.get("backbone") or {"type": "dcn"}, m.get("mtl") or {"type": "single"}
         desc = (f"rank(bb={bb['type']}{bb.get('layers', '')}, mtl={head['type']}, gate={(m.get('gate') or {}).get('type')}, "
                 f"tasks={len(task_labels(config) or [config['label']])}, seed={m.get('seed', 0)})")
+        if m.get("loss"):
+            desc += f"+loss({','.join(sorted(m['loss']))})"
     else:
         desc = f"lgbm(label={config['label']})"
     secs = metrics["model"].get("train_seconds", 0.0)

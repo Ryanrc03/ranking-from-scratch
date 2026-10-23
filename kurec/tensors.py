@@ -156,13 +156,16 @@ class ChunkStream:
     Only one chunk is materialised at a time, so the same loop works when the split does not fit in memory.
     `extra` arrays (e.g. the sequence pointers of kurec.seq) are row-aligned with cat and yielded after y.
     `weight` (per-row loss weights, e.g. IPS) is yielded last when given; `has_weight` tells the training loop.
+    `groups` (e.g. request ids): rows are shuffled by whole groups inside a chunk, so a group's rows are contiguous
+    in the batches; the group ids are yielded after extra (before weight) and `has_groups` is set. Use one chunk
+    (chunk_rows >= n) when a group's rows are spread over the file.
     """
 
     def __init__(self, cat, dense, y, batch_size: int, chunk_rows: int = 1 << 20, seed: int = 0, cat_cols=None, extra=(),
-                 weight=None):
+                 weight=None, groups=None):
         self.cat, self.dense, self.y = cat, dense, y
-        self.has_weight = weight is not None
-        self.extra = list(extra) + ([weight] if self.has_weight else [])
+        self.has_weight, self.has_groups = weight is not None, groups is not None
+        self.extra = list(extra) + ([groups] if self.has_groups else []) + ([weight] if self.has_weight else [])
         self.batch_size, self.chunk_rows, self.seed = batch_size, chunk_rows, seed
         self.cat_cols = None if cat_cols is None else np.asarray(cat_cols)
         self.n = cat.shape[0]
@@ -181,7 +184,12 @@ class ChunkStream:
                 cat = cat[:, self.cat_cols]
             dense, y = np.array(self.dense[sl]), np.array(self.y[sl])
             extra = [np.array(a[sl]) for a in self.extra]
-            perm = rng.permutation(cat.shape[0])
+            if self.has_groups:  # random order of groups, rows of a group together
+                g = extra[len(self.extra) - 1 - int(self.has_weight)]
+                _, inv = np.unique(g, return_inverse=True)
+                perm = np.argsort(rng.permutation(inv.max() + 1)[inv], kind="stable")
+            else:
+                perm = rng.permutation(cat.shape[0])
             for b in range(0, perm.size, self.batch_size):
                 idx = perm[b:b + self.batch_size]
                 yield cat[idx], dense[idx], y[idx], *[a[idx] for a in extra]
