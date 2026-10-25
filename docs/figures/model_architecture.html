@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B0 精排模型总览图</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column (max 1180px), paper-style figures with captions; figures scroll sideways on phones. */
+  :root {
+    --bg: #f6f7f4;
+    --fg: #1d2426;
+    --muted: #5d6a6e;
+    --line: #c9d0cc;
+    --panel: #ffffff;
+    --accent: #b8541c;
+    --g-ctx: #0e7f84;    /* 序列 / 时间 */
+    --g-user: #4f55c4;   /* 类别字段 embedding */
+    --g-video: #b9731a;  /* 目标视频 */
+    --g-roll: #b53a57;   /* 稠密统计特征 */
+    --g-task: #3d7a3a;   /* 多任务层 */
+    --future: #e4e7e2;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+      --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-roll: #e5718b; --g-task: #7cc078; --future: #262d31; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+    --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-roll: #e5718b; --g-task: #7cc078; --future: #262d31; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.65;
+         padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+  main { max-width: 1180px; margin: 0 auto; display: grid; gap: 44px; }
+  h1 { font-size: 30px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { font-size: 20px; font-weight: 700; margin: 0 0 10px; text-wrap: balance; }
+  h2 .no { color: var(--accent); font-family: var(--font-mono); font-size: 15px; margin-right: 8px; }
+  p { margin: 0 0 10px; max-width: 72ch; }
+  .lead { color: var(--muted); max-width: 80ch; }
+  code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+  code { background: var(--future); padding: 1px 5px; border-radius: 3px; }
+  figure { margin: 0; display: grid; gap: 10px; }
+  .fig-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 8px; }
+  .fig-scroll svg { display: block; min-width: 720px; max-width: 100%; height: auto; margin: 0 auto; }
+  figcaption { color: var(--muted); font-size: 14px; max-width: 90ch; }
+  figcaption b { color: var(--fg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; background: var(--c); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .tbl { overflow-x: auto; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 13px; letter-spacing: 0.02em; }
+  td.num, th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.mono { white-space: nowrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 14px; color: var(--muted); font-size: 14px; max-width: 80ch; }
+  .steps { margin: 0; padding-left: 1.4em; max-width: 80ch; }
+  .steps li { margin-bottom: 6px; }
+  .steps li::marker { color: var(--accent); font-family: var(--font-mono); }
+
+  /* SVG shared classes */
+  svg text { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
+  svg text.mono { font-family: var(--font-mono); font-size: 11px; }
+  svg text.small { font-size: 10.5px; fill: var(--muted); }
+  svg text.tag { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+  svg .box { fill: var(--panel); stroke: var(--fg); stroke-width: 1.2; }
+  svg .soft { fill: var(--future); stroke: var(--line); stroke-width: 1; }
+  svg .wire { stroke: var(--fg); stroke-width: 1.2; fill: none; }
+  svg .thin { stroke: var(--fg); stroke-width: 0.8; fill: none; opacity: 0.55; }
+  svg .dash { stroke-dasharray: 5 4; }
+  svg .user { fill: var(--g-user); } svg .roll { fill: var(--g-roll); } svg .video { fill: var(--g-video); } svg .ctx { fill: var(--g-ctx); } svg .task { fill: var(--g-task); } svg .acc { fill: var(--accent); }
+  svg .tint { fill-opacity: 0.16; stroke-width: 1.2; }
+  svg .s-user { stroke: var(--g-user); } svg .s-roll { stroke: var(--g-roll); } svg .s-video { stroke: var(--g-video); } svg .s-ctx { stroke: var(--g-ctx); } svg .s-task { stroke: var(--g-task); } svg .s-acc { stroke: var(--accent); }
+  svg .t-user { fill: var(--g-user); } svg .t-video { fill: var(--g-video); } svg .t-ctx { fill: var(--g-ctx); } svg .t-roll { fill: var(--g-roll); } svg .t-task { fill: var(--g-task); } svg .t-acc { fill: var(--accent); }
+  svg .arrow { fill: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>B0 精排模型总览图</h1>
+  <p class="lead">对应 <code>configs/m0_b0.json</code> 与 <code>kurec/models/rank.py</code> 里的 <code>RankModel</code>。全文的数字都是 B0 在 F1 特征集上的真实维度（embedding 维 16，词表来自训练集编码器），不是示意值。
+  读法与论文 overview 图一致：<b>自下而上</b>，一条曝光从输入到四个任务的 logit。</p>
+  <div class="legend">
+    <span style="--c: var(--g-user)">类别字段 embedding</span>
+    <span style="--c: var(--g-roll)">稠密统计特征</span>
+    <span style="--c: var(--g-video)">目标视频</span>
+    <span style="--c: var(--g-ctx)">用户行为序列</span>
+    <span style="--c: var(--g-task)">多任务层</span>
+    <span style="--c: var(--accent)">任务输出 / 损失</span>
+  </div>
+</header>
+
+<!-- ================================================================ Figure 1 -->
+<section>
+  <h2><span class="no">图 1</span>整体结构：输入 → 序列模块 → 交叉主干 → 多任务层 → 四个塔</h2>
+  <figure>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 1180 760" role="img" aria-label="B0 模型总览：一条曝光的 27 个类别字段、61 个稠密特征、目标视频的 author 与 tag、以及用户最近 10 条历史，经 embedding 与 DIN 拼成 573 维的 x0，过 3 层 DCN-v2 交叉，再由 PLE 的 6 个专家与 4 个门分给 4 个任务塔，输出 click、long_view、like、follow 四个 logit">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+      </defs>
+
+      <!-- stage labels (right margin) -->
+      <line x1="1100" y1="40" x2="1100" y2="720" class="thin"/>
+      <g class="tag">
+        <text x="1110" y="140" class="tag t-task">M5 多任务层</text>
+        <text x="1110" y="158" class="small">PLE / MMoE / 共享底 / STEM / HoME</text>
+        <text x="1110" y="300" class="tag">M4 交叉主干</text>
+        <text x="1110" y="318" class="small">DCN-v2 / GDCN / MaskNet / FinalMLP / RankMixer</text>
+        <text x="1110" y="390" class="tag t-acc">M3 门控（插入点）</text>
+        <text x="1110" y="408" class="small">LHUC 缩放 x0；PPNet 缩放塔</text>
+        <text x="1110" y="512" class="tag t-ctx">M2 序列模块</text>
+        <text x="1110" y="530" class="small">DIN / 均值 / GRU / Transformer / 拆分 / 检索</text>
+        <text x="1110" y="640" class="tag t-roll">M1 输入特征</text>
+        <text x="1110" y="658" class="small">显式用户状态；embedding 维</text>
+      </g>
+
+      <!-- ===== outputs ===== -->
+      <g class="acc">
+        <text x="200" y="36" text-anchor="middle" class="mono t-acc">logit click</text>
+        <text x="340" y="36" text-anchor="middle" class="mono t-acc">logit long_view</text>
+        <text x="480" y="36" text-anchor="middle" class="mono t-acc">logit like</text>
+        <text x="620" y="36" text-anchor="middle" class="mono t-acc">logit follow</text>
+      </g>
+      <text x="760" y="36" class="mono">L = Σ_t BCE(σ(logit_t), y_t)，四任务等权</text>
+
+      <!-- towers -->
+      <g>
+        <rect x="145" y="60" width="110" height="46" rx="4" class="box s-task tint task"/>
+        <rect x="285" y="60" width="110" height="46" rx="4" class="box s-task tint task"/>
+        <rect x="425" y="60" width="110" height="46" rx="4" class="box s-task tint task"/>
+        <rect x="565" y="60" width="110" height="46" rx="4" class="box s-task tint task"/>
+        <text x="200" y="79" text-anchor="middle">任务塔</text><text x="200" y="96" text-anchor="middle" class="mono">256→128→1</text>
+        <text x="340" y="79" text-anchor="middle">任务塔</text><text x="340" y="96" text-anchor="middle" class="mono">256→128→1</text>
+        <text x="480" y="79" text-anchor="middle">任务塔</text><text x="480" y="96" text-anchor="middle" class="mono">256→128→1</text>
+        <text x="620" y="79" text-anchor="middle">任务塔</text><text x="620" y="96" text-anchor="middle" class="mono">256→128→1</text>
+        <line x1="200" y1="60" x2="200" y2="44" class="wire" marker-end="url(#ah)"/>
+        <line x1="340" y1="60" x2="340" y2="44" class="wire" marker-end="url(#ah)"/>
+        <line x1="480" y1="60" x2="480" y2="44" class="wire" marker-end="url(#ah)"/>
+        <line x1="620" y1="60" x2="620" y2="44" class="wire" marker-end="url(#ah)"/>
+      </g>
+
+      <!-- gates -->
+      <g>
+        <circle cx="200" cy="150" r="17" class="box s-task"/>
+        <circle cx="340" cy="150" r="17" class="box s-task"/>
+        <circle cx="480" cy="150" r="17" class="box s-task"/>
+        <circle cx="620" cy="150" r="17" class="box s-task"/>
+        <text x="200" y="154" text-anchor="middle" class="mono">g₁</text>
+        <text x="340" y="154" text-anchor="middle" class="mono">g₂</text>
+        <text x="480" y="154" text-anchor="middle" class="mono">g₃</text>
+        <text x="620" y="154" text-anchor="middle" class="mono">g₄</text>
+        <text x="760" y="146" class="small">g_t = softmax(W_t z)：每个任务在</text>
+        <text x="760" y="160" class="small">自己的专属专家 + 2 个共享专家上加权求和 → 256</text>
+        <line x1="200" y1="133" x2="200" y2="108" class="wire" marker-end="url(#ah)"/>
+        <line x1="340" y1="133" x2="340" y2="108" class="wire" marker-end="url(#ah)"/>
+        <line x1="480" y1="133" x2="480" y2="108" class="wire" marker-end="url(#ah)"/>
+        <line x1="620" y1="133" x2="620" y2="108" class="wire" marker-end="url(#ah)"/>
+      </g>
+
+      <!-- experts -->
+      <g>
+        <rect x="140" y="200" width="120" height="58" rx="4" class="box s-task tint task"/>
+        <rect x="280" y="200" width="120" height="58" rx="4" class="box s-task tint task"/>
+        <rect x="420" y="200" width="120" height="58" rx="4" class="box s-task tint task"/>
+        <rect x="560" y="200" width="120" height="58" rx="4" class="box s-task tint task"/>
+        <rect x="700" y="200" width="120" height="58" rx="4" class="box s-task"/>
+        <rect x="840" y="200" width="120" height="58" rx="4" class="box s-task"/>
+        <text x="200" y="221" text-anchor="middle">click 专属专家</text>
+        <text x="340" y="221" text-anchor="middle">long_view 专属</text>
+        <text x="480" y="221" text-anchor="middle">like 专属专家</text>
+        <text x="620" y="221" text-anchor="middle">follow 专属</text>
+        <text x="760" y="221" text-anchor="middle">共享专家 1</text>
+        <text x="900" y="221" text-anchor="middle">共享专家 2</text>
+        <text x="200" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <text x="340" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <text x="480" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <text x="620" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <text x="760" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <text x="900" y="245" text-anchor="middle" class="mono">573→512→256</text>
+        <!-- expert -> gate wires: own (vertical) + shared (diagonal) -->
+        <line x1="200" y1="200" x2="200" y2="167" class="wire"/>
+        <line x1="340" y1="200" x2="340" y2="167" class="wire"/>
+        <line x1="480" y1="200" x2="480" y2="167" class="wire"/>
+        <line x1="620" y1="200" x2="620" y2="167" class="wire"/>
+        <line x1="760" y1="200" x2="212" y2="163" class="thin"/>
+        <line x1="760" y1="200" x2="352" y2="163" class="thin"/>
+        <line x1="760" y1="200" x2="492" y2="163" class="thin"/>
+        <line x1="760" y1="200" x2="632" y2="163" class="thin"/>
+        <line x1="900" y1="200" x2="214" y2="161" class="thin"/>
+        <line x1="900" y1="200" x2="354" y2="161" class="thin"/>
+        <line x1="900" y1="200" x2="494" y2="161" class="thin"/>
+        <line x1="900" y1="200" x2="634" y2="161" class="thin"/>
+        <text x="60" y="233" class="tag t-task">PLE</text>
+        <text x="60" y="249" class="small">1 专属 + 2 共享</text>
+      </g>
+
+      <!-- z fan-out to experts -->
+      <line x1="140" y1="290" x2="960" y2="290" class="wire"/>
+      <line x1="200" y1="290" x2="200" y2="258" class="wire"/>
+      <line x1="340" y1="290" x2="340" y2="258" class="wire"/>
+      <line x1="480" y1="290" x2="480" y2="258" class="wire"/>
+      <line x1="620" y1="290" x2="620" y2="258" class="wire"/>
+      <line x1="760" y1="290" x2="760" y2="258" class="wire"/>
+      <line x1="900" y1="290" x2="900" y2="258" class="wire"/>
+      <line x1="550" y1="318" x2="550" y2="290" class="wire"/>
+      <text x="565" y="282" class="mono">z ∈ ℝ⁵⁷³（同一个 z 送给 6 个专家和 4 个门）</text>
+
+      <!-- DCN -->
+      <rect x="140" y="318" width="820" height="46" rx="4" class="box"/>
+      <text x="550" y="337" text-anchor="middle">DCN-v2 交叉层 × 3（stacked，全秩）</text>
+      <text x="550" y="355" text-anchor="middle" class="mono">x_{l+1} = x₀ ⊙ (W_l x_l + b_l) + x_l，W_l ∈ ℝ^{573×573}</text>
+      <text x="60" y="345" class="tag">主干</text>
+
+      <!-- gate insertion point (dashed) -->
+      <line x1="550" y1="398" x2="550" y2="364" class="wire" marker-end="url(#ah)"/>
+      <rect x="600" y="372" width="300" height="20" rx="10" class="box dash s-acc"/>
+      <text x="750" y="386" text-anchor="middle" class="small">M3 插入点：x₀ ← x₀ ⊙ 2σ(MLP(用户上下文))，B0 没有</text>
+
+      <!-- x0 concat bar: 573 = 432 + 61 + 32 + 48, widths proportional over 820px -->
+      <g>
+        <rect x="140" y="398" width="618" height="34" class="user tint s-user"/>
+        <rect x="758" y="398" width="88" height="34" class="roll tint s-roll"/>
+        <rect x="846" y="398" width="46" height="34" class="video tint s-video"/>
+        <rect x="892" y="398" width="68" height="34" class="ctx tint s-ctx"/>
+        <text x="449" y="413" text-anchor="middle">27 个类别字段的 embedding</text>
+        <text x="449" y="427" text-anchor="middle" class="mono">27 × 16 = 432</text>
+        <text x="802" y="413" text-anchor="middle">稠密</text><text x="802" y="427" text-anchor="middle" class="mono">61</text>
+        <text x="869" y="413" text-anchor="middle">目标</text><text x="869" y="427" text-anchor="middle" class="mono">32</text>
+        <text x="926" y="413" text-anchor="middle">序列</text><text x="926" y="427" text-anchor="middle" class="mono">48</text>
+        <text x="60" y="412" class="tag">x₀</text>
+        <text x="60" y="428" class="mono">∈ ℝ⁵⁷³</text>
+        <text x="975" y="420" class="small">拼接（concat）</text>
+      </g>
+
+      <!-- embedding row (4 columns): centers 260, 500, 700, 905 -->
+      <g>
+        <!-- wires from column boxes up into bar segments -->
+        <line x1="260" y1="488" x2="449" y2="432" class="wire s-user" marker-end="url(#ah)"/>
+        <line x1="500" y1="488" x2="802" y2="432" class="wire s-roll dash" marker-end="url(#ah)"/>
+        <line x1="700" y1="488" x2="869" y2="432" class="wire s-video" marker-end="url(#ah)"/>
+        <line x1="905" y1="488" x2="926" y2="432" class="wire s-ctx" marker-end="url(#ah)"/>
+
+        <rect x="150" y="488" width="220" height="54" rx="4" class="box s-user tint user"/>
+        <text x="260" y="508" text-anchor="middle">FieldEmbedding（一张表，按字段偏移）</text>
+        <text x="260" y="527" text-anchor="middle" class="mono">27 字段 × 16 维 → 432</text>
+
+        <rect x="415" y="488" width="170" height="54" rx="4" class="box s-roll dash"/>
+        <text x="500" y="508" text-anchor="middle">预处理，无参数</text>
+        <text x="500" y="527" text-anchor="middle" class="mono">log1p · 标准化 → 61</text>
+
+        <rect x="615" y="488" width="170" height="54" rx="4" class="box s-video tint video"/>
+        <text x="700" y="508" text-anchor="middle">item Embedding</text>
+        <text x="700" y="527" text-anchor="middle" class="mono">q = [author 16 | tag 16] → 32</text>
+
+        <rect x="800" y="488" width="210" height="54" rx="4" class="box s-ctx tint ctx"/>
+        <text x="905" y="508" text-anchor="middle">DIN 目标注意力（图 2）</text>
+        <text x="905" y="527" text-anchor="middle" class="mono">Σᵢ wᵢ·hᵢ，hᵢ ∈ ℝ⁴⁸ → 48</text>
+        <!-- q into DIN -->
+        <line x1="785" y1="515" x2="798" y2="515" class="wire s-video" marker-end="url(#ah)"/>
+        <text x="792" y="555" text-anchor="middle" class="small">q 作为 query</text>
+      </g>
+
+      <!-- input row -->
+      <g>
+        <line x1="260" y1="596" x2="260" y2="544" class="wire" marker-end="url(#ah)"/>
+        <line x1="500" y1="596" x2="500" y2="544" class="wire" marker-end="url(#ah)"/>
+        <line x1="700" y1="596" x2="700" y2="544" class="wire" marker-end="url(#ah)"/>
+        <line x1="870" y1="596" x2="880" y2="544" class="wire" marker-end="url(#ah)"/>
+
+        <rect x="150" y="596" width="220" height="70" rx="4" class="soft"/>
+        <text x="260" y="616" text-anchor="middle">27 个类别字段（int 索引）</text>
+        <text x="260" y="634" text-anchor="middle" class="small">context 3：tab · weekday · hour</text>
+        <text x="260" y="648" text-anchor="middle" class="small">user 20：活跃度 · 主播 · onehot_feat0–17</text>
+        <text x="260" y="662" text-anchor="middle" class="small">video 4：upload_type · video_type · tag_first · music_type</text>
+
+        <rect x="415" y="596" width="170" height="70" rx="4" class="soft"/>
+        <text x="500" y="616" text-anchor="middle">61 个稠密特征</text>
+        <text x="500" y="634" text-anchor="middle" class="small">上下文 3 + 用户、视频静态 9</text>
+        <text x="500" y="648" text-anchor="middle" class="small">严格早于 t 的滚动统计 45</text>
+        <text x="500" y="662" text-anchor="middle" class="small">缺失指示 4</text>
+
+        <rect x="615" y="596" width="170" height="70" rx="4" class="soft"/>
+        <text x="700" y="616" text-anchor="middle">目标视频的两个 id</text>
+        <text x="700" y="636" text-anchor="middle" class="mono">author_id（词表 402,556）</text>
+        <text x="700" y="652" text-anchor="middle" class="mono">tag_first（词表 58）</text>
+
+        <rect x="800" y="596" width="140" height="70" rx="4" class="soft"/>
+        <text x="870" y="616" text-anchor="middle">历史指针</text>
+        <text x="870" y="636" text-anchor="middle" class="mono">[lo, hi)</text>
+        <text x="870" y="654" text-anchor="middle" class="small">hi = 本请求首条事件</text>
+
+        <!-- event store -->
+        <path d="M965,604 a50,7 0 0 1 100,0 v54 a50,7 0 0 1 -100,0 z" class="box s-ctx"/>
+        <path d="M965,604 a50,7 0 0 0 100,0" class="wire s-ctx"/>
+        <text x="1015" y="628" text-anchor="middle" class="small">事件库（GPU 常驻）</text>
+        <text x="1015" y="642" text-anchor="middle" class="small">按 (user, time) 排序</text>
+        <text x="1015" y="656" text-anchor="middle" class="small">items · fb · time</text>
+        <line x1="965" y1="580" x2="950" y2="548" class="wire s-ctx" marker-end="url(#ah)"/>
+        <line x1="940" y1="631" x2="965" y2="631" class="thin"/>
+        <text x="990" y="570" class="small">切最近 10 条</text>
+      </g>
+
+      <!-- sample bar -->
+      <rect x="150" y="690" width="915" height="34" rx="4" class="soft"/>
+      <text x="607" y="705" text-anchor="middle">一条曝光：用户 u 在时刻 t 看到视频 v（cat [29] · dense [61] · ptr [4]）</text>
+      <text x="607" y="719" text-anchor="middle" class="small">所有特征与历史只用严格早于 t 的数据；标签 is_click · long_view · is_like · is_follow</text>
+      <line x1="260" y1="690" x2="260" y2="668" class="wire"/>
+      <line x1="500" y1="690" x2="500" y2="668" class="wire"/>
+      <line x1="700" y1="690" x2="700" y2="668" class="wire"/>
+      <line x1="870" y1="690" x2="870" y2="668" class="wire"/>
+    </svg>
+    </div>
+    <figcaption><b>图 1.</b> B0 的前向过程。一条曝光先被编成四段：27 个类别字段各查一张 16 维表（432），61 个稠密特征直接进入（61），目标视频的 author 与 tag 查 item 表得到 32 维的 q，
+    再用 q 对该用户最近 10 条曝光做 DIN 目标注意力得到 48 维；四段拼成 x₀ ∈ ℝ⁵⁷³。三层 DCN-v2 显式做特征交叉（维度不变），输出 z 同时送进 PLE 的 6 个专家与 4 个门；
+    每个任务从"自己的专属专家 + 2 个共享专家"里按门权重取加权和，经各自的塔输出一个 logit。四个 BCE 等权相加。右侧标注的是 ROADMAP 里各阶段分别替换的那一层；虚线框是 M3 门控的插入位置，B0 中为空。</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ Figure 2 -->
+<section>
+  <h2><span class="no">图 2</span>序列模块：事件库、指针切片与 DIN 目标注意力</h2>
+  <figure>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 1100 440" role="img" aria-label="DIN 序列模块：事件数组里用户 u 的区间 [lo, hi) 中最近 10 条被切出，每条编成 48 维的 author、tag、反馈 embedding，与目标 q 一起送入注意力 MLP 得到权重 w_i，加权求和输出 48 维">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+      </defs>
+
+      <!-- event array -->
+      <text x="40" y="30" class="tag t-ctx">① 事件库：全部曝光按 (user_id, time_ms) 排成一个数组，每条 = (author_id, tag_first, fb, time_ms)</text>
+      <g>
+        <!-- other users' cells -->
+        <rect x="40" y="46" width="30" height="28" class="soft"/><rect x="70" y="46" width="30" height="28" class="soft"/><rect x="100" y="46" width="30" height="28" class="soft"/>
+        <!-- user u's region lo..hi -->
+        <rect x="130" y="46" width="30" height="28" class="box s-ctx"/><rect x="160" y="46" width="30" height="28" class="box s-ctx"/>
+        <text x="205" y="66" text-anchor="middle">…</text>
+        <rect x="220" y="46" width="30" height="28" class="box s-ctx"/>
+        <rect x="250" y="46" width="30" height="28" class="box s-ctx ctx tint"/><rect x="280" y="46" width="30" height="28" class="box s-ctx ctx tint"/>
+        <text x="325" y="66" text-anchor="middle">…</text>
+        <rect x="340" y="46" width="30" height="28" class="box s-ctx ctx tint"/><rect x="370" y="46" width="30" height="28" class="box s-ctx ctx tint"/>
+        <!-- current request & later -->
+        <rect x="400" y="46" width="30" height="28" class="box s-acc dash"/><rect x="430" y="46" width="30" height="28" class="box s-acc dash"/>
+        <rect x="460" y="46" width="30" height="28" class="soft"/><rect x="490" y="46" width="30" height="28" class="soft"/>
+        <text x="55" y="92" text-anchor="middle" class="small">其他用户</text>
+        <text x="130" y="92" text-anchor="middle" class="mono">lo</text>
+        <text x="400" y="92" text-anchor="middle" class="mono">hi</text>
+        <text x="430" y="108" text-anchor="middle" class="small">本次请求（同一 time_ms），不可见</text>
+        <text x="490" y="92" text-anchor="middle" class="small">之后</text>
+        <!-- bracket for last 10 -->
+        <path d="M250,42 v-6 h150 v6" class="wire s-ctx"/>
+        <text x="325" y="28" text-anchor="middle" class="small t-ctx">最近 N = 10 条 → idx [B, 10]，mask</text>
+        <text x="560" y="60" class="small">样本只存两个 int32 指针；切片在 GPU 上按批完成，</text>
+        <text x="560" y="76" class="small">不落地 (样本 × N) 矩阵（CLAUDE.md 规则 4）。历史不足 10 条时左侧补 0 并 mask。</text>
+      </g>
+
+      <!-- elements -->
+      <text x="40" y="150" class="tag t-ctx">② 每条历史 hᵢ 编成 48 维</text>
+      <g>
+        <!-- three example elements + ellipsis -->
+        <g transform="translate(40,164)">
+          <rect x="0" y="0" width="54" height="30" class="box s-video tint video"/><rect x="54" y="0" width="54" height="30" class="box s-video tint video"/><rect x="108" y="0" width="54" height="30" class="box s-ctx tint ctx"/>
+          <text x="27" y="19" text-anchor="middle" class="small">author 16</text><text x="81" y="19" text-anchor="middle" class="small">tag 16</text><text x="135" y="19" text-anchor="middle" class="small">fb 16</text>
+          <text x="81" y="46" text-anchor="middle" class="mono">h₁</text>
+        </g>
+        <g transform="translate(230,164)">
+          <rect x="0" y="0" width="54" height="30" class="box s-video tint video"/><rect x="54" y="0" width="54" height="30" class="box s-video tint video"/><rect x="108" y="0" width="54" height="30" class="box s-ctx tint ctx"/>
+          <text x="27" y="19" text-anchor="middle" class="small">author 16</text><text x="81" y="19" text-anchor="middle" class="small">tag 16</text><text x="135" y="19" text-anchor="middle" class="small">fb 16</text>
+          <text x="81" y="46" text-anchor="middle" class="mono">h₂</text>
+        </g>
+        <text x="430" y="184" text-anchor="middle">…</text>
+        <g transform="translate(460,164)">
+          <rect x="0" y="0" width="54" height="30" class="box s-video tint video"/><rect x="54" y="0" width="54" height="30" class="box s-video tint video"/><rect x="108" y="0" width="54" height="30" class="box s-ctx tint ctx"/>
+          <text x="27" y="19" text-anchor="middle" class="small">author 16</text><text x="81" y="19" text-anchor="middle" class="small">tag 16</text><text x="135" y="19" text-anchor="middle" class="small">fb 16</text>
+          <text x="81" y="46" text-anchor="middle" class="mono">h₁₀（最新）</text>
+        </g>
+        <text x="660" y="176" class="small">author / tag 与目标共用同一张 item 表（32 维）；</text>
+        <text x="660" y="192" class="small">fb = 1 + click + 2·long_view + 4·like ∈ {1..8}，查一张 9×16 的反馈表。</text>
+        <text x="660" y="208" class="small">M2 的 time=true 再追加一个 26 桶的"距今时长" embedding（→ 64 维）。</text>
+      </g>
+
+      <!-- target q -->
+      <g transform="translate(40,262)">
+        <rect x="0" y="0" width="54" height="30" class="box s-video tint video"/><rect x="54" y="0" width="54" height="30" class="box s-video tint video"/>
+        <text x="27" y="19" text-anchor="middle" class="small">author 16</text><text x="81" y="19" text-anchor="middle" class="small">tag 16</text>
+        <text x="54" y="46" text-anchor="middle" class="mono">q（目标视频，32）</text>
+      </g>
+
+      <!-- attention unit -->
+      <text x="230" y="250" class="tag t-ctx">③ 激活单元（所有位置共享一个 MLP）</text>
+      <rect x="230" y="262" width="420" height="58" rx="4" class="box s-ctx"/>
+      <text x="440" y="283" text-anchor="middle" class="mono">wᵢ = MLP([ q, hᵢᵃᵗ, q − hᵢᵃᵗ, q ⊙ hᵢᵃᵗ, fbᵢ ])</text>
+      <text x="440" y="303" text-anchor="middle" class="mono">4×32 + 16 = 144 → 64 → 32 → 1</text>
+      <line x1="148" y1="277" x2="228" y2="277" class="wire s-video" marker-end="url(#ah2)"/>
+      <line x1="121" y1="210" x2="121" y2="226" class="wire s-ctx"/><line x1="121" y1="226" x2="300" y2="226" class="wire s-ctx"/><line x1="300" y1="226" x2="300" y2="260" class="wire s-ctx" marker-end="url(#ah2)"/>
+      <line x1="311" y1="210" x2="311" y2="260" class="wire s-ctx" marker-end="url(#ah2)"/>
+      <line x1="541" y1="210" x2="541" y2="260" class="wire s-ctx" marker-end="url(#ah2)"/>
+      <text x="665" y="283" class="small">hᵢᵃᵗ = hᵢ 的 author+tag 部分（32）；</text>
+      <text x="665" y="299" class="small">fbᵢ 作为 side 信息进 MLP，不与 q 做差 / 积</text>
+
+      <!-- weights and sum -->
+      <g>
+        <line x1="440" y1="320" x2="440" y2="346" class="wire" marker-end="url(#ah2)"/>
+        <rect x="230" y="348" width="420" height="30" rx="4" class="soft"/>
+        <text x="440" y="368" text-anchor="middle" class="mono">w₁ … w₁₀ ∈ ℝ（不做 softmax，mask 处置 0）</text>
+        <line x1="440" y1="378" x2="440" y2="404" class="wire" marker-end="url(#ah2)"/>
+        <rect x="230" y="406" width="420" height="30" rx="4" class="box s-ctx tint ctx"/>
+        <text x="440" y="426" text-anchor="middle" class="mono">输出 = Σᵢ wᵢ · maskᵢ · hᵢ ∈ ℝ⁴⁸ → 并入 x₀</text>
+        <text x="665" y="368" class="small">DIN 原文如此：权重不归一化，</text>
+        <text x="665" y="384" class="small">让"相关历史很多"与"很少"的用户输出幅度不同。</text>
+        <text x="665" y="420" class="small">对照：均值池化 = 把 wᵢ 全设为 1/n。</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption><b>图 2.</b> 序列模块的三步。① 全部曝光排成一个事件数组，样本只记指针 [lo, hi)，hi 是本次请求的第一条事件，所以历史严格早于 t 且不含同请求的其他视频；每批在 GPU 上切出最近 10 条。
+    ② 每条历史由 author、tag（与目标共用 item 表）和反馈码三个 16 维 embedding 拼成 48 维。③ 目标向量 q 与每条历史的 author+tag 部分做 [q, h, q−h, q⊙h] 并附上反馈 embedding，过一个 144→64→32→1 的 MLP 得到权重，加权求和得到 48 维，拼进 x₀。</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ Figure 3 + 4 -->
+<section class="grid2">
+  <figure>
+    <h2><span class="no">图 3</span>一层 DCN-v2 交叉</h2>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 560 250" role="img" aria-label="DCN-v2 交叉层：x_l 经线性层 W_l x_l + b_l，与 x_0 逐元素相乘，再加回 x_l 得到 x_{l+1}，维度保持 573">
+      <defs>
+        <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+      </defs>
+      <rect x="30" y="100" width="70" height="34" rx="4" class="soft"/><text x="65" y="122" text-anchor="middle" class="mono">x_l (573)</text>
+      <rect x="150" y="100" width="130" height="34" rx="4" class="box"/><text x="215" y="122" text-anchor="middle" class="mono">W_l x_l + b_l</text>
+      <text x="215" y="150" text-anchor="middle" class="small">W_l ∈ ℝ^{573×573}，328,902 参数</text>
+      <circle cx="340" cy="117" r="14" class="box"/><text x="340" y="122" text-anchor="middle" class="mono">⊙</text>
+      <circle cx="420" cy="117" r="14" class="box"/><text x="420" y="122" text-anchor="middle" class="mono">+</text>
+      <rect x="460" y="100" width="80" height="34" rx="4" class="soft"/><text x="500" y="122" text-anchor="middle" class="mono">x_{l+1}</text>
+      <line x1="100" y1="117" x2="148" y2="117" class="wire" marker-end="url(#ah3)"/>
+      <line x1="280" y1="117" x2="324" y2="117" class="wire" marker-end="url(#ah3)"/>
+      <line x1="354" y1="117" x2="404" y2="117" class="wire" marker-end="url(#ah3)"/>
+      <line x1="434" y1="117" x2="458" y2="117" class="wire" marker-end="url(#ah3)"/>
+      <!-- x0 from top -->
+      <rect x="305" y="30" width="70" height="30" rx="4" class="user tint s-user"/><text x="340" y="50" text-anchor="middle" class="mono">x₀ (573)</text>
+      <line x1="340" y1="60" x2="340" y2="101" class="wire" marker-end="url(#ah3)"/>
+      <!-- residual from bottom -->
+      <path d="M65,134 v60 h355 v-61" class="wire" marker-end="url(#ah3)"/>
+      <text x="242" y="210" text-anchor="middle" class="small">残差：x_l 直接加回</text>
+      <text x="280" y="238" text-anchor="middle" class="small">堆 3 层：x₀ → x₁ → x₂ → x₃ = z。每多一层，多一阶显式特征乘积。</text>
+    </svg>
+    </div>
+    <figcaption><b>图 3.</b> 一层交叉。线性变换后的 x_l 与原始输入 x₀ 逐元素相乘，再加回 x_l。三层叠起来，z 里含有最高 4 阶的特征乘积项，维度始终是 573。
+    M4 的变体只改这个框：低秩（W = U Vᵀ）、GDCN（乘一个 sigmoid 门）、DCN-Mix（4 个低秩专家）、或整个换成 MaskNet / FinalMLP / RankMixer / 纯 MLP（去掉交叉，直接把 x₀ 给专家）。</figcaption>
+  </figure>
+
+  <figure>
+    <h2><span class="no">图 4</span>PLE：一个任务怎么拿到自己的向量</h2>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 560 250" role="img" aria-label="PLE 的一个任务：z 送入专属专家与两个共享专家，门 softmax(W_t z) 给三个 256 维输出加权求和，再过塔得到 logit">
+      <defs>
+        <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
+      </defs>
+      <rect x="30" y="108" width="60" height="34" rx="4" class="soft"/><text x="60" y="130" text-anchor="middle" class="mono">z (573)</text>
+      <rect x="150" y="30" width="120" height="40" rx="4" class="box s-task tint task"/><text x="210" y="47" text-anchor="middle">like 专属专家</text><text x="210" y="62" text-anchor="middle" class="mono">→ 256</text>
+      <rect x="150" y="105" width="120" height="40" rx="4" class="box s-task"/><text x="210" y="122" text-anchor="middle">共享专家 1</text><text x="210" y="137" text-anchor="middle" class="mono">→ 256</text>
+      <rect x="150" y="180" width="120" height="40" rx="4" class="box s-task"/><text x="210" y="197" text-anchor="middle">共享专家 2</text><text x="210" y="212" text-anchor="middle" class="mono">→ 256</text>
+      <line x1="90" y1="118" x2="148" y2="52" class="wire" marker-end="url(#ah4)"/>
+      <line x1="90" y1="125" x2="148" y2="125" class="wire" marker-end="url(#ah4)"/>
+      <line x1="90" y1="132" x2="148" y2="198" class="wire" marker-end="url(#ah4)"/>
+      <!-- gate -->
+      <rect x="300" y="105" width="110" height="40" rx="4" class="box s-task"/>
+      <text x="355" y="122" text-anchor="middle" class="mono">g = softmax(W z)</text>
+      <text x="355" y="137" text-anchor="middle" class="mono">∈ ℝ³</text>
+      <line x1="270" y1="50" x2="298" y2="110" class="thin"/>
+      <line x1="270" y1="125" x2="298" y2="125" class="thin"/>
+      <line x1="270" y1="200" x2="298" y2="140" class="thin"/>
+      <path d="M60,108 v-78 h295 v73" class="wire dash" marker-end="url(#ah4)"/>
+      <text x="200" y="22" class="small">门也直接看 z</text>
+      <rect x="440" y="105" width="100" height="40" rx="4" class="box s-task tint task"/>
+      <text x="490" y="122" text-anchor="middle">Σ gₖ · 专家ₖ</text><text x="490" y="137" text-anchor="middle" class="mono">→ 256 → 塔</text>
+      <line x1="410" y1="125" x2="438" y2="125" class="wire" marker-end="url(#ah4)"/>
+      <text x="300" y="175" class="small">click / long_view / follow 各有自己的专属专家和门，</text>
+      <text x="300" y="191" class="small">但看到的是同一对共享专家；共享专家同时收到四个任务的梯度，</text>
+      <text x="300" y="207" class="small">专属专家只收到本任务的梯度。这是 PLE 与 MMoE 的区别。</text>
+      <text x="300" y="238" class="small">M5 变体：改权重、两层 PLE、HoME 分组、STEM 任务专属 embedding。</text>
+    </svg>
+    </div>
+    <figcaption><b>图 4.</b> 以 like 为例。z 同时进入 like 的专属专家和两个共享专家（各 573→512→256），门用 z 本身算出 3 个 softmax 权重，加权求和得到 256 维送进塔。
+    共享专家被四个任务共用，专属专家只属于一个任务。MMoE 把专属专家去掉、所有任务共享全部专家；shared-bottom 连门也去掉，只剩一个专家。</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ Shapes -->
+<section>
+  <h2><span class="no">表 1</span>一个 batch 走一遍：张量形状（B = 4096）</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>步骤</th><th>代码位置</th><th>张量</th><th class="num">形状</th></tr></thead>
+    <tbody>
+      <tr><td>输入</td><td class="mono">DataLoader → model(cat, dense, ptr)</td><td>cat = 27 个基础字段 + 2 个目标 id；dense；指针</td><td class="num">[4096, 29] · [4096, 61] · [4096, 4]（B0 只用前 2 列）</td></tr>
+      <tr><td>基础字段 embedding</td><td class="mono">RankModel.emb</td><td>27 × 16 展平</td><td class="num">[4096, 432]</td></tr>
+      <tr><td>目标 q</td><td class="mono">RankModel.item_emb</td><td>author、tag 各 16</td><td class="num">[4096, 32]</td></tr>
+      <tr><td>切历史</td><td class="mono">History.get("all", 10) → history_index</td><td>事件下标与 mask</td><td class="num">[4096, 10]</td></tr>
+      <tr><td>历史元素</td><td class="mono">MeanSeq.elements</td><td>[author 16, tag 16, fb 16]</td><td class="num">[4096, 10, 48]</td></tr>
+      <tr><td>注意力权重</td><td class="mono">din_weights</td><td>MLP 输入 144 → 1</td><td class="num">[4096, 10]</td></tr>
+      <tr><td>序列输出</td><td class="mono">DinSeq.forward</td><td>加权求和</td><td class="num">[4096, 48]</td></tr>
+      <tr><td>拼接</td><td class="mono">RankModel.encode</td><td>x₀ = [432 | 61 | 32 | 48]</td><td class="num">[4096, 573]</td></tr>
+      <tr><td>交叉主干</td><td class="mono">Cross.forward（3 层）</td><td>z</td><td class="num">[4096, 573]</td></tr>
+      <tr><td>专家</td><td class="mono">MultiTask.mix</td><td>6 个专家各 573→512→256</td><td class="num">6 × [4096, 256]</td></tr>
+      <tr><td>门与加权</td><td class="mono">MultiTask.mix</td><td>每任务 softmax 3 权重，加权和</td><td class="num">4 × [4096, 256]</td></tr>
+      <tr><td>塔</td><td class="mono">MultiTask.forward</td><td>256→128→1</td><td class="num">[4096, 4]</td></tr>
+      <tr><td>损失</td><td class="mono">kurec.train</td><td>四个 BCEWithLogits 等权求和</td><td class="num">标量</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ================================================================ Params -->
+<section class="grid2">
+  <div>
+    <h2><span class="no">表 2</span>参数在哪里：1,015 万，63% 是一张 author_id 表</h2>
+    <div class="tbl">
+    <table>
+      <thead><tr><th>模块</th><th>组成</th><th class="num">参数量</th><th class="num">占比</th></tr></thead>
+      <tbody>
+        <tr><td>item Embedding</td><td>author_id 402,556 × 16 + tag_first 58 × 16</td><td class="num">6,441,824</td><td class="num">63.5%</td></tr>
+        <tr><td>PLE 专家</td><td>6 × (573·512 + 512·256 + 偏置)</td><td class="num">2,551,296</td><td class="num">25.1%</td></tr>
+        <tr><td>DCN-v2</td><td>3 × (573² + 573)</td><td class="num">986,706</td><td class="num">9.7%</td></tr>
+        <tr><td>塔 + 门 + 输出层</td><td>4 × (256·128 + 128) + 4 × (573·3 + 3) + 4 × 129</td><td class="num">138,988</td><td class="num">1.4%</td></tr>
+        <tr><td>基础字段 Embedding</td><td>27 个字段词表之和 971 × 16</td><td class="num">15,536</td><td class="num">0.2%</td></tr>
+        <tr><td>DIN 注意力 + 反馈表</td><td>144→64→32→1 的 MLP + 9 × 16</td><td class="num">11,537</td><td class="num">0.1%</td></tr>
+        <tr><td><b>合计</b></td><td></td><td class="num"><b>10,145,887</b></td><td class="num">100%</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">author_id 的表是全模型的大头，但每个 batch 只更新被查到的行；它同时服务目标 q 和历史元素。基础字段里最大的两个词表是 onehot_feat3（388）和 onehot_feat8（283），其余都在 40 以内。</p>
+  </div>
+  <div>
+    <h2>训练设置（B0，单种子 179 s）</h2>
+    <div class="tbl">
+    <table>
+      <tbody>
+        <tr><th>优化器</th><td>Adam，lr 1e-3，batch 4096，dropout 0.1（塔与专家）</td></tr>
+        <tr><th>数据</th><td>train 4/08–4/21 按固定乱序分块流式读；valid 4/22–4/28 选 checkpoint</td></tr>
+        <tr><th>早停</th><td>最多 3 epoch，每 1/4 epoch 评估一次，patience 4，按四任务 valid AUC 均值</td></tr>
+        <tr><th>评估</th><td>test 4/29–5/08 的 tab1 与 random 分别算按用户 GAUC；tab1 另算按请求 GAUC</td></tr>
+        <tr><th>种子</th><td><code>torch.manual_seed(seed)</code> 后按 item / seq / backbone / mtl 顺序建层，所以同种子下与 Day 4 的 #31 参数逐个一致</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ Slots -->
+<section>
+  <h2><span class="no">表 3</span>五个插槽：config 里换一个字典，图 1 里换一个框</h2>
+  <p>每个阶段的变体只改一个插槽，其余与 B0 相同。表里的 <code>type</code> 就是 config 里写的名字，对应 <code>rank.py</code> 里的注册表 <code>SEQ_MODULES</code> / <code>BACKBONES</code> / <code>MTL_LAYERS</code>。</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>插槽（图 1 中位置）</th><th>B0</th><th>已实现的替代</th><th>阶段 / config</th></tr></thead>
+    <tbody>
+      <tr><td><b>输入特征</b><br>x₀ 的前两段</td><td>F1：27 字段 + 61 稠密，d = 16</td>
+          <td><code>state</code> 显式用户状态（最近 10 / 50 条的 click·lv·like 率、连续划走、session 深度，10 维标量并入序列段）；d = 8 / 32</td>
+          <td class="mono">M1：m1_state</td></tr>
+      <tr><td><b>序列模块</b><br><code>seq: [...]</code>，可并联多个</td><td><code>din</code>，stream all，len 10</td>
+          <td><code>mean</code> 均值池化；<code>din</code> + <code>time</code> 距今分桶；<code>transformer</code>（2 层，可 early_fusion）；<code>gru</code>（DIEN-lite）；<code>split</code> 按反馈拆三路；
+              stream 换成 <code>author</code> / <code>tag</code> = SIM 式检索（同作者 / 同 tag 的最近 K 条，另一套排序好的事件库）</td>
+          <td class="mono">M2：m2_time · m2_tf · m2_tf_ef · m2_gru · m2_split50 · m2_sim_author · m2_sim_tag · m2_sim_both</td></tr>
+      <tr><td><b>门控</b><br>虚线框；或塔内每层</td><td>无</td>
+          <td><code>lhuc</code> 用用户上下文缩放 x₀（EPNet）；<code>ppnet</code> 缩放每个任务塔的隐层；<code>pepnet</code> 两者都做；POSO 式 = lhuc 只喂低基数信号。门 = 2σ(MLP)，末层零初始化，起点等价于无门</td>
+          <td class="mono">M3：m3_lhuc · m3_ppnet · m3_pepnet · m3_poso</td></tr>
+      <tr><td><b>交叉主干</b><br>DCN 框</td><td><code>dcn</code>，3 层全秩</td>
+          <td><code>dcn</code> 1 / 2 / 4 层、<code>rank</code> 64 / 128 低秩；<code>gdcn</code>；<code>dcnmix</code>；<code>masknet</code>；<code>finalmlp</code>（两路 MLP + 双线性）；<code>rankmixer</code>（8 token × 64 维，2 层）；<code>mlp</code> = 去掉交叉</td>
+          <td class="mono">M4：m4_dcn1/2/4 · m4_lowrank64/128 · m4_gdcn3 · m4_dcnmix · m4_masknet · m4_finalmlp · m4_rankmixer · m4_mlp</td></tr>
+      <tr><td><b>多任务层</b><br>专家 + 门 + 塔</td><td><code>ple</code>，1 专属 + 2 共享</td>
+          <td><code>single</code> 单任务一座塔；<code>shared</code> 共享底；<code>mmoe</code>；<code>ple</code> + <code>levels: 2</code>；<code>groups</code>（HoME-lite，{click, lv} / {like, follow} 分组专家 + BN/Swish）；<code>task_emb</code>（STEM-lite，like / follow 自己的 embedding 表，其它任务只能 stop-grad 地看到）；<code>esmm</code> 链式概率</td>
+          <td class="mono">M5：m5_ple2 · m5_home · m5_stem · m5_single_like</td></tr>
+      <tr><td><b>训练目标</b><br>图 1 顶部的 L</td><td>四个 BCE 等权</td>
+          <td>like / follow 权重 ×3 / ×10；不确定性加权（学 log σ_t²）；请求内 listwise 辅助损失（权重 0.3）</td>
+          <td class="mono">M5 / M6：m5_w3 · m5_w10 · m5_uncert · m6_listwise · m6_listwise_lv</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>怎么对着代码读这张图</h2>
+  <ol class="steps">
+    <li><code>RankModel.__init__</code> 自下而上建层，顺序是 item 表 → 序列模块 → 事件库 buffer → 主干 → 门 → 多任务层；<code>segments</code> 记录 x₀ 每一段是哪个字段、属于 user / item / context / dense / target / seq 哪一组，门和 RankMixer 靠它按语义取列。</li>
+    <li><code>RankModel.encode</code> 对应图 1 下半部分：查两张表、切历史、跑序列模块、拼 x₀。</li>
+    <li><code>RankModel.forward</code> 对应上半部分：可选门 → <code>backbone(x0)</code> → <code>mtl(z)</code>，返回 [B, 4] 的 logit。</li>
+    <li>图 2 的三步分别是 <code>History.get</code>（指针切片）、<code>MeanSeq.elements</code>（48 维元素）、<code>DinSeq.forward</code>（权重与求和）。</li>
+    <li>图 4 对应 <code>MultiTask.mix</code>：<code>_expert_ids(t)</code> 返回 [专属 t, 共享 1, 共享 2]，门的 softmax 就在这三个上。</li>
+  </ol>
+</section>
+
+</main>
+</body>
+</html>

@@ -2,6 +2,7 @@
 
 计划见 [ROADMAP_1K](ROADMAP_1K.zh-CN.md)，各模块的工业背景见 [调研报告](reports/工业精排架构与模块组合.md)。
 代码：`kurec/models/rank.py`（每层一个注册表，config 选模块），`kurec/variants.py`（多种子汇总与配对比较），`scripts/variant_compare.py`。
+B0 的结构总览图（论文 overview 风格：整体数据流与真实维度、DIN 序列模块、一层 DCN-v2、PLE 门控、张量形状表、参数分布、五个插槽与各阶段变体的对应）：[figures/model_architecture.html](figures/model_architecture.html)，在线版 https://claude.ai/artifact/MsrRRJjGrK2kXESZy21kFf ；PDF 版 [figures/model_architecture.pdf](figures/model_architecture.pdf)（源 `model_architecture.tex`，`latexmk -xelatex` 编译）。
 
 ## 1. 设置
 

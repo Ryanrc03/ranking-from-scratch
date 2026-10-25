@@ -1,0 +1,342 @@
+% B0 精排模型总览图 —— xelatex 编译：latexmk -xelatex model_architecture.tex
+% 数字来自实例化 configs/m0_b0.json 的 RankModel（kurec/models/rank.py），不是示意值。
+\documentclass[a4paper,10pt]{ctexart}
+\usepackage[margin=1.6cm,top=1.8cm,bottom=1.8cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,fit,backgrounds}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\setmonofont{Consolas}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+
+\definecolor{cuser}{HTML}{4F55C4}  % 类别字段 embedding
+\definecolor{croll}{HTML}{B53A57}  % 稠密统计
+\definecolor{cvideo}{HTML}{B9731A} % 目标视频
+\definecolor{cseq}{HTML}{0E7F84}   % 序列
+\definecolor{ctask}{HTML}{3D7A3A}  % 多任务
+\definecolor{cacc}{HTML}{B8541C}   % 输出 / 损失
+\definecolor{csoft}{HTML}{E4E7E2}
+
+\tikzset{
+  every node/.style={font=\scriptsize},
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=7mm},
+  soft/.style={box, fill=csoft, draw=black!40},
+  tint/.style={box, draw=#1, fill=#1!16},
+  wire/.style={-{Stealth[length=2mm]}, thick},
+  hair/.style={black!55, thin},
+  tag/.style={font=\scriptsize\bfseries, text=#1},
+  mono/.style={font=\scriptsize\ttfamily},
+  tiny/.style={font=\tiny, text=black!65, align=center},
+}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\textbf{B0 精排模型总览图}\\[2pt]\large KuaiRand-1K 模块研究的底座：输入 $\to$ 序列模块 $\to$ 交叉主干 $\to$ 多任务层 $\to$ 四个塔}
+\author{kuairank · \code{configs/m0\_b0.json} · \code{kurec/models/rank.py}}
+\date{2026-10-25}
+
+\begin{document}
+\maketitle
+
+\noindent 本文把 \code{RankModel} 画成论文 overview 图的样子。全文的数字都是 B0 在 F1 特征集上的真实维度（embedding 维 16，词表来自训练集编码器）。
+读法：\textbf{自下而上}，一条曝光从输入到四个任务的 logit。颜色：
+{\color{cuser}\rule{7pt}{7pt}} 类别字段 embedding
+{\color{croll}\rule{7pt}{7pt}} 稠密统计特征
+{\color{cvideo}\rule{7pt}{7pt}} 目标视频
+{\color{cseq}\rule{7pt}{7pt}} 用户行为序列
+{\color{ctask}\rule{7pt}{7pt}} 多任务层
+{\color{cacc}\rule{7pt}{7pt}} 任务输出 / 损失。
+
+% ====================================================================== Figure 1
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+% ---------- input row (y = 0)
+\node[soft, minimum width=4.6cm, minimum height=12mm] (in1) at (2.6,0) {27 个类别字段（int 索引）\\[-1pt]{\tiny context 3：tab · weekday · hour}\\[-2pt]{\tiny user 20：活跃度 · 主播 · onehot\_feat0–17}\\[-2pt]{\tiny video 4：upload\_type · video\_type · tag\_first · music\_type}};
+\node[soft, minimum width=3.3cm, minimum height=12mm] (in2) at (6.9,0) {61 个稠密特征\\[-1pt]{\tiny 上下文 3 + 用户、视频静态 9}\\[-2pt]{\tiny 严格早于 $t$ 的滚动统计 45}\\[-2pt]{\tiny 缺失指示 4}};
+\node[soft, minimum width=3.1cm, minimum height=12mm] (in3) at (10.4,0) {目标视频的两个 id\\[-1pt]{\tiny\ttfamily author\_id（词表 402,556）}\\[-2pt]{\tiny\ttfamily tag\_first（词表 58）}};
+\node[soft, minimum width=2.3cm, minimum height=12mm] (in4) at (13.4,0) {历史指针\\[-1pt]{\scriptsize\ttfamily [lo, hi)}\\[-2pt]{\tiny hi = 本请求首条事件}};
+\node[cylinder, shape border rotate=90, draw=cseq, aspect=0.25, minimum width=2.1cm, minimum height=12mm, align=center] (store) at (16.1,0) {{\tiny 事件库（GPU 常驻）}\\[-2pt]{\tiny 按 (user, time) 排序}\\[-2pt]{\tiny items · fb · time}};
+\node[soft, minimum width=16.4cm, minimum height=7mm] (sample) at (9.0,-1.35) {一条曝光：用户 $u$ 在时刻 $t$ 看到视频 $v$（cat [29] · dense [61] · ptr [4]）\quad {\tiny 所有特征与历史只用严格早于 $t$ 的数据；标签 is\_click · long\_view · is\_like · is\_follow}};
+\foreach \n in {in1,in2,in3,in4}{\draw[thick] (\n.south) -- (\n.south |- sample.north);}
+% ---------- embedding row (y = 1.9)
+\node[tint={cuser}, minimum width=4.6cm] (e1) at (2.6,1.9) {FieldEmbedding（一张表，按字段偏移）\\{\ttfamily 27 字段 × 16 维 → 432}};
+\node[box, draw=croll, dashed, minimum width=3.3cm] (e2) at (6.9,1.9) {预处理，无参数\\{\ttfamily log1p · 标准化 → 61}};
+\node[tint={cvideo}, minimum width=3.1cm] (e3) at (10.4,1.9) {item Embedding\\{\ttfamily q = [author 16 | tag 16] → 32}};
+\node[tint={cseq}, minimum width=4.2cm] (e4) at (14.8,1.9) {DIN 目标注意力（图 2）\\{\ttfamily $\sum_i w_i h_i$，$h_i\in\mathbb R^{48}$ → 48}};
+\foreach \n in {1,2,3}{\draw[wire] (in\n.north) -- (e\n.south);}
+\draw[wire] (in4.north) -- (e4.south -| in4.north);
+\draw[wire, cseq] (store.north) -- node[right, tiny, xshift=1pt]{切最近 10 条} (e4.south -| store.north);
+\draw[wire, cvideo] (e3.east) -- node[below, tiny]{$q$ 作 query} (e4.west);
+% ---------- x0 bar (y = 3.4): 573 = 432 + 61 + 32 + 48 over 16.4 cm
+\begin{scope}[shift={(0.8,3.4)}]
+\fill[cuser!16] (0,-0.3) rectangle (12.36,0.3);   \draw[cuser]  (0,-0.3) rectangle (12.36,0.3);
+\fill[croll!16] (12.36,-0.3) rectangle (14.11,0.3); \draw[croll] (12.36,-0.3) rectangle (14.11,0.3);
+\fill[cvideo!16](14.11,-0.3) rectangle (15.03,0.3); \draw[cvideo](14.11,-0.3) rectangle (15.03,0.3);
+\fill[cseq!16]  (15.03,-0.3) rectangle (16.4,0.3);  \draw[cseq]  (15.03,-0.3) rectangle (16.4,0.3);
+\node at (6.18,0.1) {27 个类别字段的 embedding}; \node[mono] at (6.18,-0.15) {27 × 16 = 432};
+\node at (13.23,0.1) {稠密}; \node[mono] at (13.23,-0.15) {61};
+\node at (14.57,0.1) {目标}; \node[mono] at (14.57,-0.15) {32};
+\node at (15.71,0.1) {序列}; \node[mono] at (15.71,-0.15) {48};
+\coordinate (bar-s) at (8.2,-0.3); \coordinate (bar-n) at (8.2,0.3);
+\coordinate (seg1) at (6.18,-0.3); \coordinate (seg2) at (13.23,-0.3); \coordinate (seg3) at (14.57,-0.3); \coordinate (seg4) at (15.71,-0.3);
+\end{scope}
+\node[tag=black, anchor=east] at (0.6,3.5) {$x_0$}; \node[mono, anchor=east] at (0.6,3.2) {$\in\mathbb R^{573}$};
+\draw[wire, cuser] (e1.north) -- (seg1);
+\draw[wire, croll, dashed] (e2.north) -- (seg2);
+\draw[wire, cvideo] (e3.north) -- (seg3);
+\draw[wire, cseq] (e4.north) -- (seg4);
+% ---------- gate insertion (dashed)
+\node[box, dashed, draw=cacc, rounded corners=6pt, minimum height=5mm, inner ysep=1pt] (gate) at (12.2,4.35) {\tiny M3 插入点：$x_0 \leftarrow x_0 \odot 2\sigma(\mathrm{MLP}(\text{用户上下文}))$，B0 没有};
+% ---------- DCN (y = 5.0)
+\node[box, minimum width=16.4cm] (dcn) at (9.0,5.0) {DCN-v2 交叉层 × 3（stacked，全秩）\\{\ttfamily $x_{l+1} = x_0 \odot (W_l x_l + b_l) + x_l$，$W_l\in\mathbb R^{573\times573}$}};
+\draw[wire] (bar-n) -- (dcn.south -| bar-n);
+\node[tag=black, anchor=east] at (0.6,5.0) {主干};
+% ---------- z line (y = 5.9) + experts (y = 6.8)
+\coordinate (zl) at (0.8,5.9); \coordinate (zr) at (17.2,5.9);
+\draw[thick] (zl) -- (zr);
+\draw[thick] (dcn.north) -- (dcn.north |- zl);
+\node[mono, above right, xshift=2pt] at (9.6,5.9) {$z\in\mathbb R^{573}$（同一个 $z$ 送给 6 个专家和 4 个门）};
+\foreach \i/\x/\t in {1/1.95/click 专属专家, 2/4.75/long\_view 专属, 3/7.55/like 专属专家, 4/10.35/follow 专属}{
+  \node[tint={ctask}, minimum width=2.5cm] (ex\i) at (\x,6.8) {\t\\{\ttfamily 573→512→256}};
+  \draw[thick] (\x,5.9) -- (ex\i.south);}
+\foreach \i/\x/\t in {5/13.15/共享专家 1, 6/15.95/共享专家 2}{
+  \node[box, draw=ctask, minimum width=2.5cm] (ex\i) at (\x,6.8) {\t\\{\ttfamily 573→512→256}};
+  \draw[thick] (\x,5.9) -- (ex\i.south);}
+\node[tag=ctask, anchor=east] at (0.6,6.95) {PLE}; \node[tiny, anchor=east] at (0.6,6.65) {1 专属 + 2 共享};
+% ---------- gates (y = 8.1)
+\foreach \i/\x in {1/1.95,2/4.75,3/7.55,4/10.35}{
+  \node[circle, draw=ctask, minimum size=5mm, inner sep=0pt, mono] (g\i) at (\x,8.1) {$g_{\i}$};
+  \draw[thick] (ex\i.north) -- (g\i.south);
+  \draw[hair] (ex5.north) -- (g\i.south east);
+  \draw[hair] (ex6.north) -- (g\i.south east);}
+\node[tiny, anchor=west, align=left] at (12.0,8.1) {$g_t=\mathrm{softmax}(W_t z)$：每个任务在\\自己的专属专家 + 2 个共享专家上加权求和 $\to$ 256};
+% ---------- towers (y = 9.1) and logits
+\foreach \i/\x/\t in {1/1.95/click, 2/4.75/long\_view, 3/7.55/like, 4/10.35/follow}{
+  \node[tint={ctask}, minimum width=2.3cm] (tw\i) at (\x,9.1) {任务塔\\{\ttfamily 256→128→1}};
+  \draw[wire] (g\i.north) -- (tw\i.south);
+  \node[mono, text=cacc] (lg\i) at (\x,10.0) {logit \t};
+  \draw[wire] (tw\i.north) -- (lg\i.south);}
+\node[mono, anchor=west] at (12.0,10.0) {$L=\sum_t \mathrm{BCE}(\sigma(\mathrm{logit}_t),\,y_t)$，四任务等权};
+% ---------- stage tags (right margin)
+\node[tag=ctask, anchor=west, align=left] at (17.35,7.6) {M5\\[-3pt]{\tiny\mdseries\color{black!65}多任务层}};
+\node[tag=black, anchor=west, align=left] at (17.35,5.0) {M4\\[-3pt]{\tiny\mdseries\color{black!65}交叉主干}};
+\node[tag=cacc, anchor=west, align=left] at (17.35,4.35) {M3\\[-3pt]{\tiny\mdseries\color{black!65}门控}};
+\node[tag=cseq, anchor=west, align=left] at (17.35,1.9) {M2\\[-3pt]{\tiny\mdseries\color{black!65}序列}};
+\node[tag=croll, anchor=west, align=left] at (17.35,0) {M1\\[-3pt]{\tiny\mdseries\color{black!65}输入}};
+\end{tikzpicture}}
+\caption{B0 的前向过程。一条曝光先被编成四段：27 个类别字段各查一张 16 维表（432），61 个稠密特征直接进入（61），目标视频的 author 与 tag 查 item 表得到 32 维的 $q$，
+再用 $q$ 对该用户最近 10 条曝光做 DIN 目标注意力得到 48 维；四段拼成 $x_0\in\mathbb R^{573}$。三层 DCN-v2 显式做特征交叉（维度不变），输出 $z$ 同时送进 PLE 的 6 个专家与 4 个门；
+每个任务从“自己的专属专家 + 2 个共享专家”里按门权重取加权和，经各自的塔输出一个 logit，四个 BCE 等权相加。右侧 M1–M5 是 ROADMAP 各阶段分别替换的那一层；虚线框是 M3 门控的插入位置，B0 中为空。}
+\label{fig:overview}
+\end{figure}
+
+% ====================================================================== Figure 2
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+% ① event array
+\node[tag=cseq, anchor=west] at (0,5.9) {① 事件库：全部曝光按 (user\_id, time\_ms) 排成一个数组，每条 = (author\_id, tag\_first, fb, time\_ms)};
+\begin{scope}[shift={(0,5.0)}]
+\foreach \x in {0,0.5,1.0}{\fill[csoft] (\x,0) rectangle +(0.5,0.5); \draw[black!40] (\x,0) rectangle +(0.5,0.5);}
+\foreach \x in {1.5,2.0}{\draw[cseq] (\x,0) rectangle +(0.5,0.5);}
+\node at (2.75,0.25) {$\cdots$};
+\draw[cseq] (3.0,0) rectangle +(0.5,0.5);
+\foreach \x in {3.5,4.0}{\fill[cseq!16] (\x,0) rectangle +(0.5,0.5); \draw[cseq] (\x,0) rectangle +(0.5,0.5);}
+\node at (4.75,0.25) {$\cdots$};
+\foreach \x in {5.0,5.5}{\fill[cseq!16] (\x,0) rectangle +(0.5,0.5); \draw[cseq] (\x,0) rectangle +(0.5,0.5);}
+\foreach \x in {6.0,6.5}{\draw[cacc, dashed] (\x,0) rectangle +(0.5,0.5);}
+\foreach \x in {7.0,7.5}{\fill[csoft] (\x,0) rectangle +(0.5,0.5); \draw[black!40] (\x,0) rectangle +(0.5,0.5);}
+\node[tiny] at (0.5,-0.25) {其他用户}; \node[mono] at (1.5,-0.25) {lo}; \node[mono] at (6.0,-0.25) {hi};
+\node[tiny] at (6.5,-0.55) {本次请求（同一 time\_ms），不可见}; \node[tiny] at (7.75,-0.25) {之后};
+\draw[cseq] (3.5,0.6) -- (3.5,0.72) -- (6.0,0.72) -- (6.0,0.6);
+\node[tiny, text=cseq] at (4.75,0.9) {最近 $N=10$ 条 $\to$ idx [B, 10]，mask};
+\node[tiny, anchor=west, align=left] at (8.6,0.3) {样本只存两个 int32 指针；切片在 GPU 上按批完成，不落地 (样本 × N) 矩阵（CLAUDE.md 规则 4）。\\历史不足 10 条时左侧补 0 并 mask。};
+\end{scope}
+% ② elements
+\node[tag=cseq, anchor=west] at (0,3.75) {② 每条历史 $h_i$ 编成 48 维};
+\newcommand{\elem}[3]{% x, label, base y
+\begin{scope}[shift={(#1,#3)}]
+\fill[cvideo!16] (0,0) rectangle +(0.9,0.45); \draw[cvideo] (0,0) rectangle +(0.9,0.45); \node[tiny] at (0.45,0.22) {author 16};
+\fill[cvideo!16] (0.9,0) rectangle +(0.9,0.45); \draw[cvideo] (0.9,0) rectangle +(0.9,0.45); \node[tiny] at (1.35,0.22) {tag 16};
+\fill[cseq!16] (1.8,0) rectangle +(0.9,0.45); \draw[cseq] (1.8,0) rectangle +(0.9,0.45); \node[tiny] at (2.25,0.22) {fb 16};
+\node[mono] at (1.35,-0.25) {#2};
+\end{scope}}
+\elem{0}{$h_1$}{3.0} \elem{3.2}{$h_2$}{3.0} \node at (6.4,3.22) {$\cdots$}; \elem{7.0}{$h_{10}$（最新）}{3.0}
+\node[tiny, anchor=west, align=left] at (10.2,3.2) {author / tag 与目标共用同一张 item 表（32 维）；\\fb $=1+\text{click}+2\,\text{long\_view}+4\,\text{like}\in\{1..8\}$，查一张 $9\times16$ 的反馈表。\\M2 的 time=true 再追加一个 26 桶的“距今时长” embedding（$\to$ 64 维）。};
+% ③ attention unit
+\begin{scope}[shift={(0,1.2)}]
+\fill[cvideo!16] (0,0) rectangle +(0.9,0.45); \draw[cvideo] (0,0) rectangle +(0.9,0.45); \node[tiny] at (0.45,0.22) {author 16};
+\fill[cvideo!16] (0.9,0) rectangle +(0.9,0.45); \draw[cvideo] (0.9,0) rectangle +(0.9,0.45); \node[tiny] at (1.35,0.22) {tag 16};
+\node[mono] at (0.9,-0.25) {$q$（目标视频，32）};
+\end{scope}
+\node[tag=cseq, anchor=west] at (3.2,2.2) {③ 激活单元（所有位置共享一个 MLP）};
+\node[box, draw=cseq, minimum width=6.4cm, anchor=west] (att) at (3.2,1.4) {$w_i=\mathrm{MLP}\big([\,q,\;h_i^{at},\;q-h_i^{at},\;q\odot h_i^{at},\;\mathrm{fb}_i\,]\big)$\\{\ttfamily 4×32 + 16 = 144 → 64 → 32 → 1}};
+\draw[wire, cvideo] (1.8,1.42) -- (att.west);
+\draw[wire, cseq] (1.35,2.95) -- (1.35,2.6) -- (4.2,2.6) -- (4.2,1.85);
+\draw[wire, cseq] (4.55,2.95) -- (4.55,1.85);
+\draw[wire, cseq] (8.35,2.95) -- (8.35,1.85);
+\node[tiny, anchor=west, align=left] at (10.2,1.4) {$h_i^{at}$ = $h_i$ 的 author+tag 部分（32）；\\$\mathrm{fb}_i$ 作为 side 信息进 MLP，不与 $q$ 做差 / 积};
+\node[soft, minimum width=6.4cm, anchor=north] (w) at ($(att.south)+(0,-0.35)$) {\ttfamily $w_1\ldots w_{10}\in\mathbb R$（不做 softmax，mask 处置 0）};
+\draw[wire] (att.south) -- (w.north);
+\node[tint={cseq}, minimum width=6.4cm, anchor=north] (out) at ($(w.south)+(0,-0.35)$) {\ttfamily 输出 $=\sum_i w_i\cdot\mathrm{mask}_i\cdot h_i\in\mathbb R^{48}$ → 并入 $x_0$};
+\draw[wire] (w.south) -- (out.north);
+\node[tiny, anchor=west, align=left] at (10.2,0.15) {DIN 原文如此：权重不归一化，\\让“相关历史很多”与“很少”的用户输出幅度不同。\\对照：均值池化 = 把 $w_i$ 全设为 $1/n$。};
+\end{tikzpicture}}
+\caption{序列模块的三步。① 全部曝光排成一个事件数组，样本只记指针 $[lo,hi)$，$hi$ 是本次请求的第一条事件，所以历史严格早于 $t$ 且不含同请求的其他视频；每批在 GPU 上切出最近 10 条。
+② 每条历史由 author、tag（与目标共用 item 表）和反馈码三个 16 维 embedding 拼成 48 维。③ 目标向量 $q$ 与每条历史的 author+tag 部分做 $[q,h,q-h,q\odot h]$ 并附上反馈 embedding，过一个 $144\to64\to32\to1$ 的 MLP 得到权重，加权求和得到 48 维，拼进 $x_0$。}
+\label{fig:din}
+\end{figure}
+
+% ====================================================================== Figure 3 + 4
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.48\textwidth}\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[soft] (xl) at (0,0) {\ttfamily $x_l$ (573)};
+\node[box] (lin) at (2.6,0) {\ttfamily $W_l x_l + b_l$};
+\node[tiny] at (2.6,-0.55) {$W_l\in\mathbb R^{573\times573}$，328,902 参数};
+\node[circle, draw, inner sep=1pt] (mul) at (4.6,0) {$\odot$};
+\node[circle, draw, inner sep=1pt] (add) at (5.9,0) {$+$};
+\node[soft] (xn) at (7.3,0) {\ttfamily $x_{l+1}$};
+\draw[wire] (xl) -- (lin); \draw[wire] (lin) -- (mul); \draw[wire] (mul) -- (add); \draw[wire] (add) -- (xn);
+\node[tint={cuser}] (x0) at (4.6,1.3) {\ttfamily $x_0$ (573)};
+\draw[wire] (x0) -- (mul);
+\draw[wire] (xl.south) -- ++(0,-1.0) -| node[pos=0.25, below, tiny]{残差：$x_l$ 直接加回} (add.south);
+\node[tiny, align=center] at (3.65,-1.75) {堆 3 层：$x_0\to x_1\to x_2\to x_3=z$。每多一层，多一阶显式特征乘积。};
+\end{tikzpicture}}
+\captionof{figure}{一层 DCN-v2 交叉。线性变换后的 $x_l$ 与原始输入 $x_0$ 逐元素相乘，再加回 $x_l$。三层叠起来，$z$ 里含有最高 4 阶的特征乘积项，维度始终是 573。
+M4 的变体只改这个框：低秩（$W=UV^\top$）、GDCN（乘一个 sigmoid 门）、DCN-Mix（4 个低秩专家），或整个换成 MaskNet / FinalMLP / RankMixer / 纯 MLP（去掉交叉，直接把 $x_0$ 给专家）。}
+\label{fig:cross}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[soft] (z) at (0,0) {\ttfamily $z$ (573)};
+\node[tint={ctask}, minimum width=2.4cm] (e1) at (2.7,1.1) {like 专属专家\\{\ttfamily → 256}};
+\node[box, draw=ctask, minimum width=2.4cm] (e2) at (2.7,0) {共享专家 1\\{\ttfamily → 256}};
+\node[box, draw=ctask, minimum width=2.4cm] (e3) at (2.7,-1.1) {共享专家 2\\{\ttfamily → 256}};
+\foreach \e in {e1,e2,e3}{\draw[wire] (z.east) -- (\e.west);}
+\node[box, draw=ctask, mono] (g) at (5.4,0) {$g=\mathrm{softmax}(Wz)\in\mathbb R^3$};
+\foreach \e in {e1,e2,e3}{\draw[hair] (\e.east) -- (g.west);}
+\draw[wire, dashed] (z.north) |- node[pos=0.75, above, tiny]{门也直接看 $z$} ($(g.north)+(0,1.9)$) -- (g.north);
+\node[tint={ctask}] (s) at (5.4,-1.3) {$\sum_k g_k\cdot\text{专家}_k$\\{\ttfamily → 256 → 塔}};
+\draw[wire] (g.south) -- (s.north);
+\node[tiny, align=left, anchor=north west] at (-0.5,-1.75) {click / long\_view / follow 各有自己的专属专家和门，但看到的是同一对共享专家；\\共享专家同时收到四个任务的梯度，专属专家只收到本任务的梯度。这是 PLE 与 MMoE 的区别。\\M5 变体：改权重、两层 PLE、HoME 分组、STEM 任务专属 embedding。};
+\end{tikzpicture}}
+\captionof{figure}{PLE：以 like 为例。$z$ 同时进入 like 的专属专家和两个共享专家（各 $573\to512\to256$），门用 $z$ 本身算出 3 个 softmax 权重，加权求和得到 256 维送进塔。
+共享专家被四个任务共用，专属专家只属于一个任务。MMoE 把专属专家去掉、所有任务共享全部专家；shared-bottom 连门也去掉，只剩一个专家。}
+\label{fig:ple}
+\end{minipage}
+\end{figure}
+
+% ====================================================================== Table 1
+\begin{table}[H]
+\centering\small
+\caption{一个 batch 走一遍：张量形状（$B=4096$）}
+\begin{tabularx}{\textwidth}{@{}l l X r@{}}
+\toprule
+步骤 & 代码位置 & 张量 & 形状 \\
+\midrule
+输入 & \code{model(cat, dense, ptr)} & cat = 27 个基础字段 + 2 个目标 id；dense；指针 & [4096, 29] · [4096, 61] · [4096, 4] \\
+基础字段 embedding & \code{RankModel.emb} & 27 × 16 展平 & [4096, 432] \\
+目标 $q$ & \code{RankModel.item\_emb} & author、tag 各 16 & [4096, 32] \\
+切历史 & \code{History.get("all", 10)} & 事件下标与 mask & [4096, 10] \\
+历史元素 & \code{MeanSeq.elements} & [author 16, tag 16, fb 16] & [4096, 10, 48] \\
+注意力权重 & \code{din\_weights} & MLP 输入 144 $\to$ 1 & [4096, 10] \\
+序列输出 & \code{DinSeq.forward} & 加权求和 & [4096, 48] \\
+拼接 & \code{RankModel.encode} & $x_0=[432\,|\,61\,|\,32\,|\,48]$ & [4096, 573] \\
+交叉主干 & \code{Cross.forward}（3 层） & $z$ & [4096, 573] \\
+专家 & \code{MultiTask.mix} & 6 个专家各 $573\to512\to256$ & 6 × [4096, 256] \\
+门与加权 & \code{MultiTask.mix} & 每任务 softmax 3 权重，加权和 & 4 × [4096, 256] \\
+塔 & \code{MultiTask.forward} & $256\to128\to1$ & [4096, 4] \\
+损失 & \code{kurec.train} & 四个 BCEWithLogits 等权求和 & 标量 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ====================================================================== Table 2
+\begin{table}[H]
+\centering\small
+\caption{参数在哪里：1,015 万，63\% 是一张 author\_id 表（右：B0 的训练设置，单种子 179 s）}
+\begin{minipage}[t]{0.58\textwidth}\footnotesize
+\begin{tabularx}{\linewidth}{@{}l X r r@{}}
+\toprule
+模块 & 组成 & 参数量 & 占比 \\
+\midrule
+item Embedding & author\_id 402,556 × 16 + tag\_first 58 × 16 & 6,441,824 & 63.5\% \\
+PLE 专家 & 6 × (573·512 + 512·256 + 偏置) & 2,551,296 & 25.1\% \\
+DCN-v2 & 3 × (573$^2$ + 573) & 986,706 & 9.7\% \\
+塔 + 门 + 输出层 & 4×(256·128+128) + 4×(573·3+3) + 4×129 & 138,988 & 1.4\% \\
+基础字段 Embedding & 27 个字段词表之和 971 × 16 & 15,536 & 0.2\% \\
+DIN 注意力 + 反馈表 & 144→64→32→1 的 MLP + 9 × 16 & 11,537 & 0.1\% \\
+\midrule
+合计 & & \textbf{10,145,887} & 100\% \\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}\footnotesize author\_id 的表是全模型的大头，但每个 batch 只更新被查到的行；它同时服务目标 $q$ 和历史元素。基础字段里最大的两个词表是 onehot\_feat3（388）和 onehot\_feat8（283），其余都在 40 以内。
+\end{minipage}\hfill
+\begin{minipage}[t]{0.39\textwidth}\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l X@{}}
+\toprule
+优化器 & Adam，lr $10^{-3}$，batch 4096，dropout 0.1（塔与专家） \\
+数据 & train 4/08–4/21 按固定乱序分块流式读；valid 4/22–4/28 选 checkpoint \\
+早停 & 最多 3 epoch，每 1/4 epoch 评估一次，patience 4，按四任务 valid AUC 均值 \\
+评估 & test 4/29–5/08 的 tab1 与 random 分别算按用户 GAUC；tab1 另算按请求 GAUC \\
+种子 & \code{torch.manual\_seed(seed)} 后按 item / seq / backbone / mtl 顺序建层，同种子下与 Day 4 的 \#31 参数逐个一致 \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{table}
+
+% ====================================================================== Table 3
+\begin{table}[H]
+\centering\small
+\caption{五个插槽：config 里换一个字典，图~\ref{fig:overview} 里换一个框。\code{type} 即 config 里写的名字，对应 \code{rank.py} 的注册表 \code{SEQ\_MODULES} / \code{BACKBONES} / \code{MTL\_LAYERS}。每个变体只改一个插槽，其余与 B0 相同。}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.6cm} X >{\raggedright\arraybackslash\ttfamily\footnotesize}p{3.6cm}@{}}
+\toprule
+插槽（图 1 位置） & B0 & 已实现的替代 & \normalfont 阶段 / config \\
+\midrule
+\textbf{输入特征}\newline $x_0$ 的前两段 & F1：27 字段 + 61 稠密，$d=16$ &
+\code{state} 显式用户状态（最近 10 / 50 条的 click·lv·like 率、连续划走、session 深度，10 维标量并入序列段）；$d=8/32$ &
+M1：m1\_state \\
+\addlinespace
+\textbf{序列模块}\newline \code{seq: [...]}，可并联多个 & \code{din}，stream all，len 10 &
+\code{mean} 均值池化；\code{din} + \code{time} 距今分桶；\code{transformer}（2 层，可 early\_fusion）；\code{gru}（DIEN-lite）；\code{split} 按反馈拆三路；stream 换成 \code{author} / \code{tag} = SIM 式检索（同作者 / 同 tag 的最近 $K$ 条，另一套排序好的事件库） &
+M2：m2\_time · m2\_tf · m2\_tf\_ef · m2\_gru · m2\_split50 · m2\_sim\_author · m2\_sim\_tag · m2\_sim\_both \\
+\addlinespace
+\textbf{门控}\newline 虚线框；或塔内每层 & 无 &
+\code{lhuc} 用用户上下文缩放 $x_0$（EPNet）；\code{ppnet} 缩放每个任务塔的隐层；\code{pepnet} 两者都做；POSO 式 = lhuc 只喂低基数信号。门 $=2\sigma(\mathrm{MLP})$，末层零初始化，起点等价于无门 &
+M3：m3\_lhuc · m3\_ppnet · m3\_pepnet · m3\_poso \\
+\addlinespace
+\textbf{交叉主干}\newline DCN 框 & \code{dcn}，3 层全秩 &
+\code{dcn} 1 / 2 / 4 层、\code{rank} 64 / 128 低秩；\code{gdcn}；\code{dcnmix}；\code{masknet}；\code{finalmlp}（两路 MLP + 双线性）；\code{rankmixer}（8 token × 64 维，2 层）；\code{mlp} = 去掉交叉 &
+M4：m4\_dcn1/2/4 · m4\_lowrank64/128 · m4\_gdcn3 · m4\_dcnmix · m4\_masknet · m4\_finalmlp · m4\_rankmixer · m4\_mlp \\
+\addlinespace
+\textbf{多任务层}\newline 专家 + 门 + 塔 & \code{ple}，1 专属 + 2 共享 &
+\code{single} 单任务一座塔；\code{shared} 共享底；\code{mmoe}；\code{ple} + \code{levels: 2}；\code{groups}（HoME-lite，\{click, lv\} / \{like, follow\} 分组专家 + BN/Swish）；\code{task\_emb}（STEM-lite，like / follow 自己的 embedding 表，其它任务只能 stop-grad 地看到）；\code{esmm} 链式概率 &
+M5：m5\_ple2 · m5\_home · m5\_stem · m5\_single\_like \\
+\addlinespace
+\textbf{训练目标}\newline 图 1 顶部的 $L$ & 四个 BCE 等权 &
+like / follow 权重 ×3 / ×10；不确定性加权（学 $\log\sigma_t^2$）；请求内 listwise 辅助损失（权重 0.3） &
+M5 / M6：m5\_w3 · m5\_w10 · m5\_uncert · m6\_listwise · m6\_listwise\_lv \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{怎么对着代码读这张图}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \code{RankModel.\_\_init\_\_} 自下而上建层，顺序是 item 表 $\to$ 序列模块 $\to$ 事件库 buffer $\to$ 主干 $\to$ 门 $\to$ 多任务层；\code{segments} 记录 $x_0$ 每一段是哪个字段、属于 user / item / context / dense / target / seq 哪一组，门和 RankMixer 靠它按语义取列。
+\item \code{RankModel.encode} 对应图~\ref{fig:overview} 下半部分：查两张表、切历史、跑序列模块、拼 $x_0$。
+\item \code{RankModel.forward} 对应上半部分：可选门 $\to$ \code{backbone(x0)} $\to$ \code{mtl(z)}，返回 $[B,4]$ 的 logit。
+\item 图~\ref{fig:din} 的三步分别是 \code{History.get}（指针切片）、\code{MeanSeq.elements}（48 维元素）、\code{DinSeq.forward}（权重与求和）。
+\item 图~\ref{fig:ple} 对应 \code{MultiTask.mix}：\code{\_expert\_ids(t)} 返回 [专属 $t$, 共享 1, 共享 2]，门的 softmax 就在这三个上。
+\end{enumerate}
+\end{document}

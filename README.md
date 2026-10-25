@@ -1,6 +1,9 @@
-# KuaiRand-1K 推荐排序实验
+# Ranking from scratch：KuaiRand-1K 推荐排序实验
 
-在快手公开的 KuaiRand-1K 曝光日志上做工业式排序模型实验（CTR → 序列 → 多目标 → 无偏评估），为之后的生成式推荐做准备。
+从零搭一套工业式精排：在快手公开的 KuaiRand-1K 曝光日志上，按 GBDT → 深度 CTR → 用户序列 → 多目标 → 无偏评估的顺序逐层做实验，再逐模块替换与叠加（DIN / Transformer / GRU / SIM 检索、LHUC / PPNet 门控、DCN-v2 / GDCN / MaskNet / FinalMLP / RankMixer、MMoE / PLE / STEM / HoME），每个变体多种子 + 配对 bootstrap 判显著，为之后的生成式推荐做准备。
+
+- **模型结构总览图（论文 overview 风格，真实维度）：[docs/figures/model_architecture.pdf](docs/figures/model_architecture.pdf)**（[HTML 版](docs/figures/model_architecture.html)）
+- 模块研究（逐层替换的预期与结果）：[docs/MODULES.zh-CN.md](docs/MODULES.zh-CN.md)
 
 - 计划与评估协议：[docs/PLAN.zh-CN.md](docs/PLAN.zh-CN.md)
 - 数据分析：[docs/EDA.zh-CN.md](docs/EDA.zh-CN.md)；指标、环境与基线方案：[docs/BASELINE.zh-CN.md](docs/BASELINE.zh-CN.md)；实验记录：[docs/EXPERIMENT_LOG.md](docs/EXPERIMENT_LOG.md)
