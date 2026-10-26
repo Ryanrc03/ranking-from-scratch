@@ -10,6 +10,7 @@ Plan and evaluation protocol: `docs/PLAN.zh-CN.md`. Every run gets a row in `doc
 | What | Where |
 | --- | --- |
 | Package: data pipeline, split, features, metrics, models, training loop (all logic, pytest-covered) | `kurec/` |
+| Learning track: hand-written models on the same F1 tensors / split / metrics (`docs/LEARN_3DAY.zh-CN.md`) | `learn/` |
 | Tests | `tests/` |
 | CLI scripts (thin): EDA, run experiment from config | `scripts/` |
 | Experiment configs (one file per run) | `configs/` |
@@ -32,6 +33,9 @@ Plan and evaluation protocol: `docs/PLAN.zh-CN.md`. Every run gets a row in `doc
 2. Primary metrics: GAUC(is_click), GAUC(long_view); always report test and test-random side by side. Metrics code lives in
    `kurec/metrics.py` with unit tests; never compute metrics ad hoc in notebooks.
 3. Logic goes in `kurec/` with a failing test first; scripts stay thin. Configs are data, not code.
+   Exception: `learn/` is the user's learning track — models there are written by the user by hand (stubs marked TODO);
+   do not fill them in unless asked, and do not import kurec models into them. It reuses kurec data / split / metrics only.
+   Its runs are named `L<day>_*` and recorded in `docs/LEARN_3DAY.zh-CN.md`, not EXPERIMENT_LOG.
 4. Memory discipline: parquet with compact dtypes; never materialise a (samples × seq_len) history matrix — keep per-user
    sorted arrays and slice in the collate function. Stream shards in DataLoader so the same code runs on 27K / Kaggle.
 5. One run = one `runs/` dir. Experiment-log rows: Day 1–5 one row per run; from the module study on (docs/ROADMAP_1K.zh-CN.md)
