@@ -64,24 +64,25 @@ def unique_hits(hit: dict[str, np.ndarray]) -> dict[str, dict]:
 
 
 def merge(tops: list[np.ndarray], n_items: int, k: int, quotas: list[int] | None = None, weights: list[float] | None = None,
-          rrf_k: float = 60.0, chunk: int = 4096) -> np.ndarray:
+          rrf_k: float = 60.0, chunk: int = 4096, device: str = "cpu", fill: np.ndarray | None = None) -> np.ndarray:
     """Merge ranked lists per user. Reciprocal-rank fusion: score = sum_c w_c / (rrf_k + rank_c).
-    With `quotas`, the first q_c items of channel c are guaranteed a slot (ordered by their best rank)."""
-    n_users, width = tops[0].shape
+    With `quotas`, the first q_c items of channel c are guaranteed a slot (ordered by their best rank).
+    `fill` (one score per item, e.g. popularity) only breaks ties among items no channel returned."""
+    n_users = tops[0].shape[0]
     weights = weights or [1.0] * len(tops)
     out = np.empty((n_users, k), dtype=np.int16)
-    ranks = np.arange(width, dtype=np.float64)
+    tie = None if fill is None else torch.as_tensor(fill / (np.abs(fill).max() + 1e-12) * 1e-9, device=device, dtype=torch.float64)
     for lo in range(0, n_users, chunk):
         hi = min(lo + chunk, n_users)
-        s = np.zeros((hi - lo, n_items), dtype=np.float64)
-        rows = np.arange(hi - lo)[:, None]
+        s = torch.zeros(hi - lo, n_items, dtype=torch.float64, device=device)
         for c, t in enumerate(tops):
-            idx = t[lo:hi].astype(np.int64)
-            np.add.at(s, (rows, idx), weights[c] / (rrf_k + ranks)[None, :])
+            idx = torch.as_tensor(t[lo:hi].astype(np.int64), device=device)
+            ranks = torch.arange(idx.shape[1], dtype=torch.float64, device=device)
+            s.scatter_add_(1, idx, (weights[c] / (rrf_k + ranks))[None, :].expand(idx.shape[0], -1))
             if quotas is not None and quotas[c] > 0:
-                q = quotas[c]
-                np.maximum.at(s, (rows, idx[:, :q]), 1e3 - ranks[None, :q])
-        part = np.argpartition(-s, k - 1, axis=1)[:, :k]
-        order = np.argsort(-np.take_along_axis(s, part, 1), axis=1, kind="stable")
-        out[lo:hi] = np.take_along_axis(part, order, 1).astype(np.int16)
+                q = min(quotas[c], idx.shape[1])
+                s.scatter_reduce_(1, idx[:, :q], (1e4 - ranks[:q])[None, :].expand(idx.shape[0], -1), reduce="amax")
+        if tie is not None:
+            s = s + tie[None, :]
+        out[lo:hi] = s.topk(k, dim=1).indices.cpu().numpy().astype(np.int16)
     return out

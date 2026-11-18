@@ -12,7 +12,7 @@ from kurec.pure.data import PURE_DIR, SNAPSHOT, SPLITS
 from kurec.pure.snapshot import EventIndex, ground_truth, load_events, seen_pairs
 
 GT_SETS = {"std": (0, "is_click"), "rand": (1, "is_click"), "std_lv": (0, "long_view"), "rand_lv": (1, "long_view")}
-KS = (10, 50, 100, 500)
+KS = (10, 50, 100, 500, 1000)  # cut-offs wider than the ranked list are skipped
 
 
 class PureData:
@@ -41,7 +41,7 @@ class Evaluator:
             m = torch.zeros(self.n_users * self.n_items, dtype=torch.bool, device=device)
             m[torch.as_tensor(keys, device=device)] = True
             self.gt_dense[k] = m.view(self.n_users, self.n_items)
-        self._disc = 1.0 / torch.log2(torch.arange(500, device=device) + 2.0)
+        self._disc = 1.0 / torch.log2(torch.arange(max(KS), device=device) + 2.0)
         self._ideal = torch.cat([torch.zeros(1, device=device), torch.cumsum(self._disc, 0)])
         su, si = seen_pairs(data.ev, self.t)
         self.seen = torch.zeros(self.n_users, self.n_items, dtype=torch.bool, device=device)
@@ -77,6 +77,7 @@ class Evaluator:
         return self.rank(score_fn, k, chunk)[0]
 
     def per_user(self, topk: np.ndarray, gt: str, ks=KS) -> dict[str, np.ndarray]:
+        ks = [k for k in ks if k <= topk.shape[1]]
         keys, n_pos = self.gt[gt]
         return ranking_metrics(topk_hits(topk, keys, self.n_items), n_pos, ks)
 
@@ -88,7 +89,7 @@ class Evaluator:
         npos = n_pos[rows].float()
         ch, cd = torch.cumsum(hits, 1), torch.cumsum(hits * self._disc[None, : hits.shape[1]], 1)
         out = {}
-        for k in KS:
+        for k in [k for k in KS if k <= hits.shape[1]]:
             rec = ch[:, k - 1] / npos
             out[f"recall@{k}"] = rec.mean().item()
             out[f"hr@{k}"] = (ch[:, k - 1] > 0).float().mean().item()
@@ -117,6 +118,8 @@ class Evaluator:
         for gt in GT_SETS:
             m = self._gpu_metrics(topk_t, gt)
             names = ["recall@50", "recall@100", "recall@500", "ndcg@100", "hr@10", "recall@100_se"] if gt in ("std", "rand") else ["recall@100"]
+            if gt in ("std", "rand") and "recall@1000" in m:
+                names.append("recall@1000")
             for n in names:
                 out[f"{gt}/{n}"] = m[n]
             out[f"{gt}/n_users"] = m["n_users"]

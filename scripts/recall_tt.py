@@ -20,10 +20,10 @@ from kurec.pure.runlog import Run
 from kurec.pure.two_tower import DEFAULTS, TTData, scorer, train
 
 
-def save_final(run, score_for, evs, out):
+def save_final(run, score_for, evs, out, k=500):
     for name, e in evs.items():
-        top, rl = e.rank(score_for(e.t))
-        np.save(run.dir / f"top500_{name}.npy", top)
+        top, rl = e.rank(score_for(e.t), k)
+        np.save(run.dir / f"top{k}_{name}.npy", top)
         np.save(run.dir / f"rl_{name}.npy", rl)
         out[f"final_{name}"] = e.evaluate(top, rl)
         run.log(f"{name.upper():5s} {fmt(out[f'final_{name}'])}")
@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--sweep", required=True)
     ap.add_argument("--base", default="configs/pure/tt_base.json")
     ap.add_argument("--final", action="store_true")
+    ap.add_argument("--k", type=int, default=500)
     args = ap.parse_args()
     base = {**DEFAULTS, **json.loads(Path(args.base).read_text())}
     sweep = json.loads(Path(args.sweep).read_text())
@@ -58,7 +59,7 @@ def main():
             out = {"valid": best, "history": hist}
             run.log(f"VALID {fmt(best)}")
             if args.final:
-                save_final(run, lambda t, m=model: scorer(m, tt, t), evs, out)
+                save_final(run, lambda t, m=model: scorer(m, tt, t), evs, out, args.k)
             run.metrics(out)
             bg = max(hist, key=lambda h: h["rand/gauc"])
             bs = max(hist, key=lambda h: h["std/recall@100"])
@@ -76,7 +77,7 @@ def main():
             out = {"valid": m, "history": [m]}
             run.log(f"VALID {fmt(m)}")
             if args.final:
-                save_final(run, ens, evs, out)
+                save_final(run, ens, evs, out, args.k)
             run.metrics(out)
             summary.append((item["name"] + "_ens", m["rand/gauc"], m["rand/recall@100"], m["rand/recall@500"], m["std/recall@100"], 0,
                             m["std/recall@100"], m["rand/gauc"], m["rand/recall@100"], 0))
