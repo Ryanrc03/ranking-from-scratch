@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from kurec.pure.analysis import bucketed_recall, hit_mask, merge, overlap, paired_bootstrap, unique_hits
+from kurec.pure.recall.analysis import bucketed_recall, hit_mask, merge, overlap, paired_bootstrap, unique_hits
 
 N = 6
 A = np.array([[0, 1, 2], [3, 4, 5]])

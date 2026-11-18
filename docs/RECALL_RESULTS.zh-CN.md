@@ -3,7 +3,7 @@
 2026-11-17 夜至 11-18。设计与计划见 [RECALL_PURE](RECALL_PURE.zh-CN.md)。代码在 `kurec/pure/`，运行目录 `runs/*_pure_*`。
 调参全部在 valid 快照上做；test 只在第 6 节出现一次。
 
-## 1. 数据实况（EDA，`scripts/pure_eda.py`）
+## 1. 数据实况（EDA，`scripts/pure/eda.py`）
 
 | 项 | 数 |
 | --- | --- |
@@ -338,7 +338,7 @@ top-500 两两重合度：ItemCF 与 UserCF 0.69；双塔与两路 CF 0.46–0.5
   - CF 与热门榜、以及合并用到的各路在 test 上的候选：`runs/20261118_033516_pure_recall_final/top500_test_<通道>.npy`
   - 历史不含随机曝光的三个双塔及其集成，valid 与 test：`runs/*_pure_tt_g_{base,std,rand}_{s0,s1,s2,ens}/top500_{valid,test}.npy`
   - 第 6 节用的原始定稿：`runs/*_pure_tt_f_*`
-- 每个网格的全部配置与指标：`runs/*_pure_cf_*/sweep.jsonl`、`runs/*_pure_tt_*/metrics.json`；汇总用 `scripts/pure_table.py`。
+- 每个网格的全部配置与指标：`runs/*_pure_cf_*/sweep.jsonl`、`runs/*_pure_tt_*/metrics.json`；汇总用 `scripts/pure/table.py`。
 - 运行统计：热门榜与 CF 共 127 个配置；双塔训练 119 次（基础 1、T1 28、T2 11、T3 26、T4 9、T5 8、T6 18、定稿与诊断各 3 配置 × 3 种子），另有 6 个集成评估，无失败运行。
 
 没做的：
@@ -351,7 +351,7 @@ top-500 两两重合度：ItemCF 与 UserCF 0.69；双塔与两路 CF 0.46–0.5
 
 ## 10. 候选数放宽到 1000，多路召回（2026-11-18 上午）
 
-决定：送给粗排的候选数从 500 改为 1000（池子的 13%）。`scripts/recall_merge.py`，运行目录 `runs/20261118_095521_pure_recall_merge_k1000`。
+决定：送给粗排的候选数从 500 改为 1000（池子的 13%）。`scripts/pure/recall/merge.py`，运行目录 `runs/20261118_095521_pure_recall_merge_k1000`。
 双塔用第 7 节修正后的配置（历史不含随机曝光）重训并导出 top-1000（`runs/*_pure_tt_k_{std,rand}_*`）。合并方式在 valid 上选，test 上全部报出（这是又一次看 test）。
 
 ### 10.1 单路：名额翻倍比什么都管用

@@ -1,7 +1,7 @@
 """Two-tower runs. One run per config and seed; a sweep file is a JSON list of {"name": ..., **overrides}.
 
-    python scripts/recall_tt.py --sweep configs/pure/sweeps/t0_base.json
-    python scripts/recall_tt.py --sweep ... --final      # also evaluate on test and save top-500 candidates
+    python scripts/pure/recall/two_tower.py --sweep configs/pure/recall/sweeps/t0_base.json
+    python scripts/pure/recall/two_tower.py --sweep ... --final      # also evaluate on test and save top-500 candidates
 
 An item with "seeds": [0, 1, 2] trains one run per seed (`<name>_s<k>`) and, with more than one seed, evaluates the
 score-averaged ensemble as `<name>_ens`.
@@ -11,13 +11,13 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import numpy as np
 
 from kurec.pure.evaluate import Evaluator, PureData, fmt
 from kurec.pure.runlog import Run
-from kurec.pure.two_tower import DEFAULTS, TTData, scorer, train
+from kurec.pure.recall.two_tower import DEFAULTS, TTData, scorer, train
 
 
 def save_final(run, score_for, evs, out, k=500):
@@ -32,7 +32,7 @@ def save_final(run, score_for, evs, out, k=500):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sweep", required=True)
-    ap.add_argument("--base", default="configs/pure/tt_base.json")
+    ap.add_argument("--base", default="configs/pure/recall/tt_base.json")
     ap.add_argument("--final", action="store_true")
     ap.add_argument("--k", type=int, default=500)
     args = ap.parse_args()

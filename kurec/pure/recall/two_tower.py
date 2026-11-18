@@ -15,7 +15,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from kurec.pure import losses
+from kurec.pure.recall import losses
 from kurec.pure.data import SNAPSHOT
 from kurec.pure.evaluate import Evaluator, PureData
 from kurec.pure.snapshot import EventIndex

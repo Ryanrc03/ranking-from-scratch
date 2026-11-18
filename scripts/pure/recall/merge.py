@@ -1,6 +1,6 @@
 """Multi-channel retrieval at a candidate budget of K per user (default 1000).
 
-    python scripts/recall_merge.py --tt tt_std=<run dir> --tt tt_rand=<run dir> [--k 1000]
+    python scripts/pure/recall/merge.py --tt tt_std=<run dir> --tt tt_rand=<run dir> [--k 1000]
 
 Single channels at K, the union of the channels' top-500, and several ways of merging into K slots.
 Merge variants are compared on the valid snapshot; the test snapshot is reported for all of them.
@@ -9,14 +9,14 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import numpy as np
 import torch
 
 from kurec.config import RUNS_DIR
-from kurec.pure import analysis as an
-from kurec.pure import cf
+from kurec.pure.recall import analysis as an
+from kurec.pure.recall import cf
 from kurec.pure.evaluate import Evaluator, PureData
 from kurec.pure.runlog import Run
 

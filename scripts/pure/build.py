@@ -1,9 +1,9 @@
-"""KuaiRand-Pure csv -> parquet. Usage: python scripts/pure_build.py"""
+"""KuaiRand-Pure csv -> parquet. Usage: python scripts/pure/build.py"""
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from kurec.pure.data import build_pure
 

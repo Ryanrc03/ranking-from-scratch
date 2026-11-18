@@ -1,8 +1,8 @@
-"""EDA gates G1-G7 for KuaiRand-Pure (docs/FUNNEL_PURE.zh-CN.md §11). Usage: python scripts/pure_eda.py"""
+"""EDA gates G1-G7 for KuaiRand-Pure (docs/FUNNEL_PURE.zh-CN.md §11). Usage: python scripts/pure/eda.py"""
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 import polars as pl

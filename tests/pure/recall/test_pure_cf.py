@@ -3,7 +3,7 @@ import polars as pl
 import pytest
 import torch
 
-from kurec.pure.cf import click_matrix, itemcf_sim, popularity, swing_sim, trigger_matrix, usercf_scorer
+from kurec.pure.recall.cf import click_matrix, itemcf_sim, popularity, swing_sim, trigger_matrix, usercf_scorer
 from kurec.pure.snapshot import EventIndex
 
 # users x items: u0 {0,1}, u1 {0,1,2}, u2 {2}, u3 {0}

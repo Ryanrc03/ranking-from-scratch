@@ -303,23 +303,29 @@ Pure = 27K 的全部 27,285 个用户，只保留**随机曝光候选池**里的
 
 ## 8. 代码结构
 
+按阶段分目录（2026-11-18 整理后的实际结构；1K 的精排代码仍在 `kurec/` 顶层，没有动）：
+
 ```text
 kurec/
-  data.py             加 dataset 参数（1k / pure）；Pure 落到 data/processed/pure/
-  metrics.py          加 recall_at_k / hit_rate_at_k / ndcg_at_k / 类目覆盖 / ILD（先写测试）
-  funnel/
-    snapshot.py       快照时刻的用户历史、已看集合、std / rand 标注表
-    candidates.py     候选表的 schema、读写、多路合并
-    evaluate.py       逐级评估、损失归因、配对 bootstrap
-  recall/             popular.py  itemcf.py  two_tower.py  ann.py
-  coarse.py           粗排模型与 S1 / S2 / S3 样本构造
-  models/rank.py      复用，加回归头
-  rerank/             mmr.py  rules.py  listwise.py  llm.py（P1）
-scripts/run_stage.py  薄脚本：config → 读上游候选 → 训练 / 打分 → 写候选与指标
-configs/pure/         每个运行一个文件
+  metrics.py                  1K 与 Pure 共用：GAUC、top-K 的 recall / hr / ndcg、向量化的分组 AUC
+  pure/
+    data.py                   csv → parquet，按 time_ms 切分          ┐
+    snapshot.py               快照时刻的标注、已看集合、事件指针        │ 各阶段共用
+    evaluate.py               快照评估器                              │
+    runlog.py                 运行目录                                ┘
+    recall/                   召回：cf.py  two_tower.py  losses.py  analysis.py（配对区间、切片、合并）
+    rank/                     粗排与精排（未开始）
+    rerank/                   重排（未开始）
+scripts/pure/
+  build.py  eda.py  table.py  建数据、EDA、汇总运行结果
+  recall/                     cf.py  two_tower.py  final.py  merge.py
+configs/pure/recall/          tt_base.json 与 sweeps/*.json
+tests/pure/                   共用部分的测试；tests/pure/recall/ 是召回的测试
 ```
 
-- 原始数据放 `data/raw/KuaiRand-Pure/data/`（1K 的位置不动）。
+之后的粗排 / 精排放 `kurec/pure/rank/`、`scripts/pure/rank/`、`configs/pure/rank/`，重排同理。
+
+- 原始数据放 `data/raw/pure/KuaiRand-Pure/data/`（1K 的位置不动）。
 - 实验日志在 [EXPERIMENT_LOG](EXPERIMENT_LOG.md) 里新开"全漏斗（Pure）"一节，一个变体一行。
 - 新依赖：`faiss-cpu`；P1 另需 `transformers`、`peft`、`bitsandbytes`。
 - 方案确认后，CLAUDE.md 补一段 Pure 的目录与协议约定。

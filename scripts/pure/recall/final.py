@@ -1,23 +1,23 @@
 """Final comparison of retrieval channels on the valid and test snapshots.
 
-    python scripts/recall_final.py --tt tt_rand=<run dir name> --tt tt_std=<run dir name> [--snap valid test]
+    python scripts/pure/recall/final.py --tt tt_rand=<run dir name> --tt tt_std=<run dir name> [--snap valid test]
 
 CF / popularity channels are fit on the train window here (configs chosen on valid, see docs/RECALL_RESULTS.zh-CN.md).
-Two-tower channels are read from runs saved by `recall_tt.py --final`.
+Two-tower channels are read from runs saved by `two_tower.py --final`.
 """
 import argparse
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import numpy as np
 import torch
 
 from kurec.config import RUNS_DIR
-from kurec.pure import analysis as an
-from kurec.pure import cf
+from kurec.pure.recall import analysis as an
+from kurec.pure.recall import cf
 from kurec.pure.evaluate import Evaluator, PureData
 from kurec.pure.runlog import Run
 

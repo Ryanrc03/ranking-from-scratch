@@ -1,15 +1,15 @@
 """Summarise Pure runs. Two-tower: one line per run at its best-rand-GAUC epoch and best-std epoch.
 CF sweeps: top rows of sweep.jsonl.
 
-    python scripts/pure_table.py tt t1_          # runs named pure_tt_t1_*
-    python scripts/pure_table.py cf icf --key std/recall@100 --top 8
+    python scripts/pure/table.py tt t1_          # runs named pure_tt_t1_*
+    python scripts/pure/table.py cf icf --key std/recall@100 --top 8
 """
 import argparse
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from kurec.config import RUNS_DIR
 

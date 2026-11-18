@@ -1,15 +1,15 @@
-"""Popularity / ItemCF / UserCF sweeps on the valid snapshot. Usage: python scripts/recall_cf.py --stage pop|icf|ucf|swing"""
+"""Popularity / ItemCF / UserCF sweeps on the valid snapshot. Usage: python scripts/pure/recall/cf.py --stage pop|icf|ucf|swing"""
 import argparse
 import itertools
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import numpy as np
 import torch
 
-from kurec.pure import cf
+from kurec.pure.recall import cf
 from kurec.pure.evaluate import Evaluator, PureData, fmt
 from kurec.pure.runlog import Run
 

@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from kurec.pure.losses import bce_loss, bpr_loss, full_softmax_loss, hinge_loss, inbatch_softmax_loss
+from kurec.pure.recall.losses import bce_loss, bpr_loss, full_softmax_loss, hinge_loss, inbatch_softmax_loss
 
 UV = F.normalize(torch.tensor([[1.0, 0.0], [0.0, 1.0]]), dim=1)
 V = F.normalize(torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]), dim=1)
