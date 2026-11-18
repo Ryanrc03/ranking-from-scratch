@@ -1,0 +1,72 @@
+[
+ {
+  "name": "t6b_nogap_mi8",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 8,
+  "epochs": 6
+ },
+ {
+  "name": "t6b_nogap_mi4_all",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6,
+  "hist": "all"
+ },
+ {
+  "name": "t6b_nogap_mi4_d128",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6,
+  "dim": 128
+ },
+ {
+  "name": "t6b_nogap_mi4_sideonly",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6,
+  "item_id": false
+ },
+ {
+  "name": "t6b_nogap_mi4_tau0.05",
+  "loss": "softmax_full",
+  "tau": 0.05,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6
+ },
+ {
+  "name": "t6b_nogap_mi4_iddrop0.2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6,
+  "id_dropout": 0.2
+ },
+ {
+  "name": "t6b_nogap_mi4_inbatch",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 10,
+  "lr": 0.0003
+ },
+ {
+  "name": "t6b_nogap_mi4_nofeat",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "epochs": 6,
+  "use_user_feats": false
+ }
+]

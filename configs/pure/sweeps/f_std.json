@@ -1,0 +1,30 @@
+[
+ {
+  "name": "f_std",
+  "loss": "softmax_full",
+  "select_on": "std/recall@100",
+  "epochs": 14,
+  "patience": 3,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 8
+ },
+ {
+  "name": "f_base",
+  "loss": "softmax_full",
+  "select_on": "std/recall@100",
+  "epochs": 14,
+  "patience": 3,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tau": 0.07
+ }
+]

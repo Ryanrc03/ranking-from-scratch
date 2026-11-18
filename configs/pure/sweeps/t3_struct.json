@@ -1,0 +1,160 @@
+[
+ {
+  "name": "t3_dim32",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "dim": 32
+ },
+ {
+  "name": "t3_dim128",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "dim": 128
+ },
+ {
+  "name": "t3_dim256",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "dim": 256
+ },
+ {
+  "name": "t3_pool_pos",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "pool": "pos"
+ },
+ {
+  "name": "t3_pool_attn",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "pool": "attn"
+ },
+ {
+  "name": "t3_hist_all",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist": "all"
+ },
+ {
+  "name": "t3_hist_all_attn",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist": "all",
+  "pool": "attn"
+ },
+ {
+  "name": "t3_len20",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist_len": 20
+ },
+ {
+  "name": "t3_len100",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist_len": 100
+ },
+ {
+  "name": "t3_uid",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_uid": true
+ },
+ {
+  "name": "t3_nofeat",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_user_feats": false
+ },
+ {
+  "name": "t3_nogap",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false
+ },
+ {
+  "name": "t3_item_sideonly",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_id": false
+ },
+ {
+  "name": "t3_item_idonly",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_side": false
+ },
+ {
+  "name": "t3_iddrop0.1",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "id_dropout": 0.1
+ },
+ {
+  "name": "t3_iddrop0.3",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "id_dropout": 0.3
+ },
+ {
+  "name": "t3_iddrop0.2_cold5",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "id_dropout": 0.2,
+  "cold_id_min": 5
+ },
+ {
+  "name": "t3_mlp0",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "mlp_layers": 0
+ },
+ {
+  "name": "t3_mlp2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "mlp_layers": 2
+ },
+ {
+  "name": "t3_drop0.2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "dropout": 0.2
+ },
+ {
+  "name": "t3_wd0.05",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "wd": 0.05
+ },
+ {
+  "name": "t3_wd0.3",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "wd": 0.3
+ },
+ {
+  "name": "t3_bs1024",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "batch": 1024
+ },
+ {
+  "name": "t3_bs16384",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "batch": 16384
+ },
+ {
+  "name": "t3_lr3e-4",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "lr": 0.0003
+ },
+ {
+  "name": "t3_lr3e-3",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "lr": 0.003
+ }
+]

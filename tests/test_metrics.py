@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from kurec.metrics import auc, calibration_ratio, ece, evaluate, gauc, gauc_bootstrap, gauc_diff_bootstrap, logloss, per_group_auc
+from kurec.metrics import grouped_auc_sorted, auc, calibration_ratio, ece, evaluate, gauc, gauc_bootstrap, gauc_diff_bootstrap, logloss, per_group_auc
 
 # user 1: AUC 1 (n=2, pos=1); user 2: AUC 5/6 (n=5, pos=2); user 3: all negative -> skipped
 Y = np.array([0, 1, 0, 1, 1, 0, 0, 0, 0])
@@ -95,3 +95,17 @@ def test_gauc_diff_bootstrap_can_resample_clusters_of_groups():
     assert cp == pytest.approx(point)
     assert chi - clo > 1.5 * (hi - lo)  # requests of one user move together: the user-level interval is wider
     assert clo < cp < chi
+
+
+def test_grouped_auc_sorted_matches_loop_version_with_ties():
+    rng = np.random.default_rng(3)
+    g = rng.integers(0, 40, 2000)
+    y = rng.integers(0, 2, 2000)
+    y[g == 7] = 0
+    s = rng.integers(0, 6, 2000) / 5
+    ids, aucs, ns, npos = per_group_auc(y, s, g)
+    a, n, p = grouped_auc_sorted(y, s, g)
+    keep = ~np.isnan(a)
+    assert keep.sum() == ids.size and np.isnan(a[7])
+    assert a[keep] == pytest.approx(aucs, abs=1e-12)
+    assert n[keep].tolist() == ns.tolist() and p[keep].tolist() == npos.tolist()

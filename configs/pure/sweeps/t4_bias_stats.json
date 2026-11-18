@@ -1,0 +1,64 @@
+[
+ {
+  "name": "t4_bias",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_bias": true
+ },
+ {
+  "name": "t4_stats",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_stats": true
+ },
+ {
+  "name": "t4_bias_stats",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_bias": true,
+  "item_stats": true
+ },
+ {
+  "name": "t4_bias_stats_tau0.1",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "item_bias": true,
+  "item_stats": true
+ },
+ {
+  "name": "t4_stats_iddrop0.2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_stats": true,
+  "id_dropout": 0.2
+ },
+ {
+  "name": "t4_stats_sideonly",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "item_stats": true,
+  "item_id": false
+ },
+ {
+  "name": "t4_cosine",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "sched": "cosine"
+ },
+ {
+  "name": "t4_cosine_lr3e-3",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "sched": "cosine",
+  "lr": 0.003
+ },
+ {
+  "name": "t4_bias_stats_cosine_tau0.1",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "item_bias": true,
+  "item_stats": true,
+  "sched": "cosine",
+  "epochs": 16
+ }
+]

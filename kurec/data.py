@@ -54,8 +54,8 @@ def build_log(raw_dir: Path, out_path: Path) -> dict:
     }
 
 
-def build_user(raw_dir: Path, out_path: Path) -> dict:
-    uf = pl.read_csv(raw_dir / USER_FILE)
+def build_user(raw_dir: Path, out_path: Path, file: str = USER_FILE) -> dict:
+    uf = pl.read_csv(raw_dir / file)
     out = uf.select(
         pl.col("user_id").cast(pl.UInt32),
         pl.col("user_active_degree").fill_null("UNKNOWN").replace_strict(ACTIVE_DEGREE_CODES, default=7, return_dtype=pl.UInt8),
@@ -68,9 +68,9 @@ def build_user(raw_dir: Path, out_path: Path) -> dict:
     return {"users": out.height}
 
 
-def build_video(raw_dir: Path, out_path: Path, vocab_path: Path) -> dict:
+def build_video(raw_dir: Path, out_path: Path, vocab_path: Path, file: str = VIDEO_FILE) -> dict:
     vf = pl.read_csv(
-        raw_dir / VIDEO_FILE,
+        raw_dir / file,
         columns=["video_id", "author_id", "video_type", "upload_dt", "upload_type", "visible_status",
                  "video_duration", "server_width", "server_height", "music_type", "tag"],
         schema_overrides={

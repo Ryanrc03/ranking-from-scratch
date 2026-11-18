@@ -154,3 +154,62 @@ def evaluate(y, s, g, weighting: str = "sample", bootstrap: int = 0, seed: int =
         out["gauc_request"] = float(np.average(raucs, weights=_weights(rns, rnpos, weighting))) if raucs.size else float("nan")
         out["n_requests"] = int(raucs.size)
     return out
+
+
+def topk_hits(topk, gt_keys, n_items: int) -> np.ndarray:
+    """hits[u, r] = True when (u, topk[u, r]) is a ground-truth pair. gt_keys: sorted unique `u * n_items + i`."""
+    topk = np.asarray(topk, dtype=np.int64)
+    keys = np.arange(topk.shape[0], dtype=np.int64)[:, None] * n_items + topk
+    gt_keys = np.asarray(gt_keys, dtype=np.int64)
+    if gt_keys.size == 0:
+        return np.zeros(topk.shape, dtype=bool)
+    pos = np.minimum(np.searchsorted(gt_keys, keys), gt_keys.size - 1)
+    return gt_keys[pos] == keys
+
+
+def ranking_metrics(hits, n_pos, ks=(10, 50, 100, 500)) -> dict[str, np.ndarray]:
+    """Per-user recall@k / hr@k / ndcg@k (binary relevance) from a ranked hit matrix. Users with n_pos == 0 get NaN."""
+    hits = np.asarray(hits, dtype=bool)
+    n_pos = np.asarray(n_pos, dtype=np.float64)
+    valid = n_pos > 0
+    disc = 1.0 / np.log2(np.arange(hits.shape[1]) + 2.0)
+    cum_hits = np.cumsum(hits, axis=1)
+    cum_dcg = np.cumsum(hits * disc, axis=1)
+    cum_ideal = np.concatenate([[0.0], np.cumsum(disc)])
+    out = {}
+    with np.errstate(invalid="ignore", divide="ignore"):
+        for k in ks:
+            k = min(k, hits.shape[1])
+            h = cum_hits[:, k - 1].astype(np.float64)
+            idcg = cum_ideal[np.minimum(n_pos, k).astype(np.int64)]
+            out[f"recall@{k}"] = np.where(valid, h / n_pos, np.nan)
+            out[f"hr@{k}"] = np.where(valid, (h > 0).astype(np.float64), np.nan)
+            out[f"ndcg@{k}"] = np.where(valid, cum_dcg[:, k - 1] / idcg, np.nan)
+    return out
+
+
+def grouped_auc_sorted(y, s, g):
+    """Vectorised per-group AUC (ties get average rank). Returns (auc, n, n_pos) per distinct group in sorted order,
+    NaN where a group has a single class. Same numbers as per_group_auc, without the Python loop."""
+    y = np.asarray(y, dtype=np.float64)
+    s = np.asarray(s, dtype=np.float64)
+    g = np.asarray(g)
+    order = np.lexsort((s, g))
+    y, s, g = y[order], s[order], g[order]
+    n_all = y.size
+    new_g = np.r_[True, g[1:] != g[:-1]]
+    g_start = np.flatnonzero(new_g)
+    gid = np.cumsum(new_g) - 1
+    pos_in_g = np.arange(n_all) - g_start[gid] + 1.0
+    new_run = new_g | np.r_[True, s[1:] != s[:-1]]
+    r_start = np.flatnonzero(new_run)
+    rid = np.cumsum(new_run) - 1
+    r_len = np.diff(np.r_[r_start, n_all])
+    avg_rank = (pos_in_g[r_start] + (r_len - 1) / 2.0)[rid]
+    n = np.diff(np.r_[g_start, n_all]).astype(np.float64)
+    n_pos = np.add.reduceat(y, g_start)
+    rank_sum = np.add.reduceat(avg_rank * y, g_start)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        auc_g = (rank_sum - n_pos * (n_pos + 1) / 2.0) / (n_pos * (n - n_pos))
+    auc_g[(n_pos == 0) | (n_pos == n)] = np.nan
+    return auc_g, n, n_pos

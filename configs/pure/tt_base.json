@@ -1,0 +1,5 @@
+{
+ "epochs": 12,
+ "patience": 99,
+ "select_on": "rand/gauc"
+}

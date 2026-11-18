@@ -1,0 +1,47 @@
+[
+ {
+  "name": "g_base",
+  "loss": "softmax_full",
+  "select_on": "std/recall@100",
+  "epochs": 14,
+  "patience": 3,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tau": 0.07,
+  "hist": "click_std"
+ },
+ {
+  "name": "g_std",
+  "loss": "softmax_full",
+  "select_on": "std/recall@100",
+  "epochs": 14,
+  "patience": 3,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tau": 0.1,
+  "hist": "all_std",
+  "n_interest": 8
+ },
+ {
+  "name": "g_rand",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "use_gap": false,
+  "n_interest": 4,
+  "hist": "click_std",
+  "select_on": "rand/gauc",
+  "epochs": 6,
+  "patience": 2,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ }
+]

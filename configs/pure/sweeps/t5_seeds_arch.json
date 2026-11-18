@@ -1,0 +1,62 @@
+[
+ {
+  "name": "t5_base",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "name": "t5_tau0.1",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "name": "t5_tf1",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "pool": "tf"
+ },
+ {
+  "name": "t5_tf2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "pool": "tf",
+  "tf_layers": 2
+ },
+ {
+  "name": "t5_mi4",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "n_interest": 4
+ },
+ {
+  "name": "t5_mi2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "n_interest": 2
+ },
+ {
+  "name": "t5_mi4_tau0.1",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "n_interest": 4
+ },
+ {
+  "name": "t5_tf1_all",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "pool": "tf",
+  "hist": "all"
+ }
+]

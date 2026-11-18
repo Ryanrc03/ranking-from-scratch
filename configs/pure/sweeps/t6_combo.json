@@ -1,0 +1,77 @@
+[
+ {
+  "name": "t6_all_tau0.1",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all"
+ },
+ {
+  "name": "t6_all_tau0.1_mi4",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 4
+ },
+ {
+  "name": "t6_all_tau0.1_mi4_d128",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 4,
+  "dim": 128
+ },
+ {
+  "name": "t6_all_tau0.1_bias_stats",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "item_bias": true,
+  "item_stats": true
+ },
+ {
+  "name": "t6_all_tau0.07_mi4",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist": "all",
+  "n_interest": 4
+ },
+ {
+  "name": "t6_click_nogap_mi4",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hist": "click",
+  "n_interest": 4,
+  "use_gap": false
+ },
+ {
+  "name": "t6_all_tau0.1_mi4_cos20",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 4,
+  "sched": "cosine",
+  "epochs": 20
+ },
+ {
+  "name": "t6_all_tau0.1_mi8",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 8
+ },
+ {
+  "name": "t6_all_tau0.15_mi4",
+  "loss": "softmax_full",
+  "tau": 0.15,
+  "hist": "all",
+  "n_interest": 4
+ },
+ {
+  "name": "t6_all_tau0.1_mi4_len100",
+  "loss": "softmax_full",
+  "tau": 0.1,
+  "hist": "all",
+  "n_interest": 4,
+  "hist_len": 100
+ }
+]

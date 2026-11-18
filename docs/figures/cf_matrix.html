@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF 眼里的曝光矩阵</title>
+<style>
+  :root { --bg:#ffffff; --fg:#2c2c2a; --muted:#5f5e5a; --hair:#b4b2a9;
+          --teal-f:#E1F5EE; --teal-s:#0F6E56; --gray-f:#F1EFE8; --gray-s:#5F5E5A; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1f1f1e; --fg:#e8e6dc; --muted:#b4b2a9; --hair:#5f5e5a;
+            --teal-f:#085041; --teal-s:#5DCAA5; --gray-f:#444441; --gray-s:#B4B2A9; }
+  }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--fg);
+         font-family: system-ui, "Microsoft YaHei", sans-serif; }
+  main { max-width:720px; margin:0 auto; }
+  h1 { font-size:18px; font-weight:500; margin:0 0 4px; }
+  p { font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.6; }
+  svg text { font-family:inherit; font-size:12px; fill:var(--muted); }
+  .click { fill:var(--teal-f); stroke:var(--teal-s); stroke-width:0.5; }
+  .exp { fill:var(--gray-f); stroke:var(--gray-s); stroke-width:0.5; }
+  .none { fill:none; stroke:var(--hair); stroke-width:0.5; stroke-dasharray:3 3; }
+  .icf { fill:none; stroke:#7F77DD; stroke-width:1.5; }
+  .ucf { fill:none; stroke:#D85A30; stroke-width:1.5; stroke-dasharray:6 3; }
+</style>
+</head>
+<body>
+<main>
+<h1>CF 眼里的曝光矩阵</h1>
+<p>示意：6 个用户 × 8 个视频。ItemCF 比较两列（v2、v5 有 3 个共同点击者），UserCF 比较两行（u2、u5 有 2 个共同点击的视频）。KuaiRand 的日志能区分"曝光未点击"和"从未曝光"，只有点击矩阵的数据集做不到。真实的 Pure 是 27,285 × 7,583，比这稀得多。方案见 <a href="../FUNNEL_PURE.zh-CN.md">FUNNEL_PURE.zh-CN.md</a>。</p>
+<svg id="m" width="100%" viewBox="0 0 680 386" role="img">
+<title>ItemCF 与 UserCF 在用户-视频矩阵上各比较什么</title>
+<desc>格子分为点击、曝光未点击、从未曝光三种；ItemCF 比较 v2 和 v5 两列，UserCF 比较 u2 和 u5 两行。</desc>
+</svg>
+</main>
+<script>
+const rows = ["11.01..0", ".01..10.", "01..1.1.", "..01...1", "..10.1..", "11..10.."];
+const svg = document.getElementById("m");
+const ns = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+  const e = document.createElementNS(ns, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text) e.textContent = text;
+  svg.appendChild(e);
+  return e;
+}
+for (let c = 0; c < 8; c++) el("text", {x: 198 + 40 * c, y: 56, "text-anchor": "middle"}, "v" + (c + 1));
+rows.forEach((row, r) => {
+  el("text", {x: 168, y: 88 + 40 * r, "text-anchor": "end", "dominant-baseline": "central"}, "u" + (r + 1));
+  [...row].forEach((ch, c) => {
+    const cls = ch === "1" ? "click" : ch === "0" ? "exp" : "none";
+    el("rect", {x: 180 + 40 * c, y: 70 + 40 * r, width: 36, height: 36, rx: 4, class: cls});
+  });
+});
+[216, 336].forEach(x => el("rect", {x, y: 66, width: 44, height: 244, rx: 6, class: "icf"}));
+[106, 226].forEach(y => el("rect", {x: 176, y, width: 324, height: 44, rx: 6, class: "ucf"}));
+const legend = [
+  [180, 328, "click", "点击"], [260, 328, "exp", "曝光未点击"], [380, 328, "none", "从未曝光"],
+  [180, 354, "icf", "ItemCF：比较两列"], [380, 354, "ucf", "UserCF：比较两行"],
+];
+legend.forEach(([x, y, cls, label]) => {
+  el("rect", {x, y, width: 12, height: 12, rx: 2, class: cls});
+  el("text", {x: x + 18, y: y + 6, "dominant-baseline": "central"}, label);
+});
+</script>
+</body>
+</html>

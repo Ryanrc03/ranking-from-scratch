@@ -1,0 +1,71 @@
+[
+ {
+  "name": "t2_nomask",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "mask_fn": false
+ },
+ {
+  "name": "t2_hard_a2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hard_alpha": 2.0
+ },
+ {
+  "name": "t2_hard_a5",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hard_alpha": 5.0
+ },
+ {
+  "name": "t2_hard_a0.5",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hard_alpha": 0.5
+ },
+ {
+  "name": "t2_short_a2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hard_alpha": 2.0,
+  "hard": "short"
+ },
+ {
+  "name": "t2_short_a5",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "hard_alpha": 5.0,
+  "hard": "short"
+ },
+ {
+  "name": "t2_prior_b0.5",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "prior_beta": 0.5
+ },
+ {
+  "name": "t2_prior_b1",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "prior_beta": 1.0
+ },
+ {
+  "name": "t2_prior_b1_infer",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "prior_beta": 1.0,
+  "prior_infer": 1.0
+ },
+ {
+  "name": "t2_lv2",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "lv_weight": 2.0
+ },
+ {
+  "name": "t2_lv4",
+  "loss": "softmax_full",
+  "tau": 0.07,
+  "lv_weight": 4.0
+ }
+]
