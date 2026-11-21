@@ -1,0 +1,125 @@
+[
+ {
+  "name": "q_e_odds",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5
+ },
+ {
+  "name": "q_e_tt",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "tt"
+  ]
+ },
+ {
+  "name": "q_e_cf_tt",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ]
+ },
+ {
+  "name": "q_e_cf",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf"
+  ]
+ },
+ {
+  "name": "q_x_cf_tt",
+  "seeds": [
+   0
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ]
+ },
+ {
+  "name": "q_e_cf_tt_noiid",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ]
+ }
+]

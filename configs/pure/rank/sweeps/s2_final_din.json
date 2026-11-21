@@ -1,0 +1,99 @@
+[
+ {
+  "name": "fin2_e_din_expo_sim",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ],
+  "seq": "din",
+  "seq_keep_mean": true,
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "sim": "tag"
+ },
+ {
+  "name": "fin2_e_din",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ],
+  "seq": "din",
+  "seq_keep_mean": true
+ },
+ {
+  "name": "fin2_e_din_expo",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "expo_form": "odds",
+  "expo_alpha": 0.5,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf",
+   "tt"
+  ],
+  "seq": "din",
+  "seq_keep_mean": true,
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ]
+ }
+]

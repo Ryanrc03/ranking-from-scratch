@@ -117,11 +117,12 @@ class Evaluator:
         topk_t = torch.as_tensor(topk.astype(np.int64), device=self.device)
         for gt in GT_SETS:
             m = self._gpu_metrics(topk_t, gt)
-            names = ["recall@50", "recall@100", "recall@500", "ndcg@100", "hr@10", "recall@100_se"] if gt in ("std", "rand") else ["recall@100"]
-            if gt in ("std", "rand") and "recall@1000" in m:
-                names.append("recall@1000")
-            for n in names:
-                out[f"{gt}/{n}"] = m[n]
+            names = ["recall@10", "recall@50", "recall@100", "hr@10", "ndcg@10"]
+            if gt in ("std", "rand"):
+                names += ["recall@500", "recall@1000", "ndcg@100", "recall@100_se"]
+            for n in names:  # cut-offs wider than the list are absent
+                if n in m:
+                    out[f"{gt}/{n}"] = m[n]
             out[f"{gt}/n_users"] = m["n_users"]
         if rl_scores is not None:
             out["rand/gauc"] = self.rand_gauc(rl_scores, "click")

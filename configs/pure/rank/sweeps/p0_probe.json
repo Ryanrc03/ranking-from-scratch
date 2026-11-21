@@ -1,0 +1,255 @@
+[
+ {
+  "name": "p_e_cf",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "cf"
+  ]
+ },
+ {
+  "name": "p_e_rt",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt"
+  ]
+ },
+ {
+  "name": "p_e_tab1",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "tab1"
+  ]
+ },
+ {
+  "name": "p_e_ctx",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "ctx"
+  ]
+ },
+ {
+  "name": "p_e_all",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ]
+ },
+ {
+  "name": "p_e_all_stale",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf",
+   "stale"
+  ],
+  "stale_prob": 0.5,
+  "snap_stale": 4
+ },
+ {
+  "name": "p_e_all_stale_nofield",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ],
+  "stale_prob": 0.5
+ },
+ {
+  "name": "p_e_all_tabw0",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ],
+  "other_tab_weight": 0.0
+ },
+ {
+  "name": "p_e_all_tabw0.3",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ],
+  "other_tab_weight": 0.3
+ },
+ {
+  "name": "p_x_all",
+  "seeds": [
+   0
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ]
+ },
+ {
+  "name": "p_n_all",
+  "seeds": [
+   0
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "rt",
+   "tab1",
+   "ctx",
+   "cf"
+  ],
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3
+ }
+]

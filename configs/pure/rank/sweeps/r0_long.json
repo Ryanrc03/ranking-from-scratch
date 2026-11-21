@@ -1,0 +1,6 @@
+[
+ {"name": "r0_neg1_long", "seeds": [0], "neg_ratio": 1.0, "epochs": 40, "evals_per_epoch": 1, "patience": 6},
+ {"name": "r0_neg1_long_d64", "seeds": [0], "neg_ratio": 1.0, "epochs": 40, "evals_per_epoch": 1, "patience": 6, "dim": 64},
+ {"name": "r0_neg1_long_deepfm_d64", "seeds": [0], "neg_ratio": 1.0, "epochs": 40, "evals_per_epoch": 1, "patience": 6, "dim": 64, "cross": "deepfm"},
+ {"name": "r0_neg1_long_lr3", "seeds": [0], "neg_ratio": 1.0, "epochs": 40, "evals_per_epoch": 1, "patience": 6, "lr": 0.003}
+]

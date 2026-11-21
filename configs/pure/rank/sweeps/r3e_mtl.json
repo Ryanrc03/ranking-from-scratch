@@ -1,0 +1,60 @@
+[
+ {
+  "name": "e_mmoe4",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "mtl": "mmoe",
+  "n_experts": 4
+ },
+ {
+  "name": "e_mmoe8",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "mtl": "mmoe",
+  "n_experts": 8
+ },
+ {
+  "name": "e_ple",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "mtl": "ple",
+  "n_experts": 2,
+  "n_specific": 1
+ },
+ {
+  "name": "e_only_click",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "tasks": [
+   "is_click"
+  ]
+ }
+]

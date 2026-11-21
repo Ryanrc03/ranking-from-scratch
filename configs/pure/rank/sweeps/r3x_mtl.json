@@ -1,0 +1,88 @@
+[
+ {
+  "name": "x_only_click",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tasks": [
+   "is_click"
+  ]
+ },
+ {
+  "name": "x_only_lv",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tasks": [
+   "long_view"
+  ]
+ },
+ {
+  "name": "x_only_like",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tasks": [
+   "is_like"
+  ]
+ },
+ {
+  "name": "x_click_lv",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "tasks": [
+   "is_click",
+   "long_view"
+  ]
+ },
+ {
+  "name": "x_mmoe2",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "mtl": "mmoe",
+  "n_experts": 2
+ },
+ {
+  "name": "x_mmoe4",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "mtl": "mmoe",
+  "n_experts": 4
+ },
+ {
+  "name": "x_mmoe8",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "mtl": "mmoe",
+  "n_experts": 8
+ },
+ {
+  "name": "x_ple",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "mtl": "ple",
+  "n_experts": 2,
+  "n_specific": 1
+ }
+]

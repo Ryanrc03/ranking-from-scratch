@@ -1,0 +1,7 @@
+[
+ {"name": "r0_expo_a1", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 12},
+ {"name": "r0_expo_a0.5", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "expo_alpha": 0.5, "epochs": 12},
+ {"name": "r0_expo_a2", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "expo_alpha": 2.0, "epochs": 12},
+ {"name": "r0_expo_a1_mmoe", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "mtl": "mmoe", "epochs": 12},
+ {"name": "r0_expo_a1_ple", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "mtl": "ple", "epochs": 12}
+]

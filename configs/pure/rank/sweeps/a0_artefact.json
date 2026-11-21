@@ -1,0 +1,53 @@
+[
+ {
+  "name": "xa_uid_no_ustat",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "uid",
+   "item",
+   "iid",
+   "tab",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "xa_uid_no_ustat_utag",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "uid",
+   "item",
+   "iid",
+   "tab",
+   "istat",
+   "hist"
+  ]
+ },
+ {
+  "name": "xa_uid_no_ustat_utag_hist",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "uid",
+   "item",
+   "iid",
+   "tab",
+   "istat"
+  ]
+ }
+]

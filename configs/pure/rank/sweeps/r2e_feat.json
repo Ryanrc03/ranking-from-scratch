@@ -1,0 +1,184 @@
+[
+ {
+  "name": "e_no_user",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_item",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_iid",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_tab",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_ustat",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_istat",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_utag",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "hist"
+  ]
+ },
+ {
+  "name": "e_no_hist",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag"
+  ]
+ },
+ {
+  "name": "e_plus_uid",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "uid"
+  ]
+ }
+]

@@ -1,0 +1,119 @@
+[
+ {
+  "name": "e_dim8",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "dim": 8
+ },
+ {
+  "name": "e_dim32",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "dim": 32
+ },
+ {
+  "name": "e_dim64",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "dim": 64
+ },
+ {
+  "name": "e_w128",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "bottom": [
+   128,
+   64
+  ]
+ },
+ {
+  "name": "e_w512",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "bottom": [
+   512,
+   256
+  ]
+ },
+ {
+  "name": "e_w1024",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "bottom": [
+   1024,
+   512
+  ]
+ },
+ {
+  "name": "e_drop0.1",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "dropout": 0.1
+ },
+ {
+  "name": "e_wd1e-6",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "wd": 1e-06
+ },
+ {
+  "name": "e_hist100",
+  "seeds": [
+   0,
+   1
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "hist_len": 100
+ }
+]

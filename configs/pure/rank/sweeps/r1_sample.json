@@ -1,0 +1,53 @@
+[
+ {
+  "name": "x_base",
+  "seeds": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "name": "n_neg1",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3
+ },
+ {
+  "name": "e_base",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3
+ },
+ {
+  "name": "e_neg0.25",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 0.25,
+  "epochs": 10,
+  "patience": 3
+ },
+ {
+  "name": "e_neg4",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 4.0,
+  "epochs": 10,
+  "patience": 3
+ }
+]

@@ -1,0 +1,145 @@
+[
+ {
+  "name": "fin_x_base",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "name": "fin_e_base",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3
+ },
+ {
+  "name": "fin_n_neg1",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3
+ },
+ {
+  "name": "fin_e_mmoe8",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "mtl": "mmoe",
+  "n_experts": 8
+ },
+ {
+  "name": "fin_e_uid",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "uid"
+  ]
+ },
+ {
+  "name": "fin_e_dcnm2_par",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "dcnm",
+  "n_cross": 2,
+  "cross_mode": "parallel"
+ },
+ {
+  "name": "fin_e_uid_mmoe8",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "uid"
+  ],
+  "mtl": "mmoe",
+  "n_experts": 8
+ },
+ {
+  "name": "fin_x_uid",
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "uid"
+  ]
+ }
+]

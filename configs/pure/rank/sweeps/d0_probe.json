@@ -1,0 +1,161 @@
+[
+ {
+  "name": "d_e_din",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din"
+ },
+ {
+  "name": "d_e_din_keep",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "seq_keep_mean": true
+ },
+ {
+  "name": "d_e_din_side",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "seq_side": [
+   "tag",
+   "gap"
+  ]
+ },
+ {
+  "name": "d_e_din_sm",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "seq_softmax": true,
+  "seq_side": [
+   "tag",
+   "gap"
+  ]
+ },
+ {
+  "name": "d_e_din_expo",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "hist_len": 100
+ },
+ {
+  "name": "d_e_simtag",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "sim": "tag",
+  "seq_side": [
+   "gap",
+   "fb"
+  ]
+ },
+ {
+  "name": "d_e_din_simtag",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "sim": "tag",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ]
+ },
+ {
+  "name": "d_e_din_simsoft",
+  "seeds": [
+   0
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "seq": "din",
+  "sim": "soft",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ]
+ },
+ {
+  "name": "d_x_din_side",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_side": [
+   "tag",
+   "gap"
+  ]
+ },
+ {
+  "name": "d_x_din_expo",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "hist_len": 100
+ },
+ {
+  "name": "d_x_din_simtag",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "sim": "tag",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ]
+ }
+]

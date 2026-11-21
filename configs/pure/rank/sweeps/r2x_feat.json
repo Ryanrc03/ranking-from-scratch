@@ -1,0 +1,157 @@
+[
+ {
+  "name": "x_no_user",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_item",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_iid",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_tab",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "ustat",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_ustat",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "istat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_istat",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "utag",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_utag",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "hist"
+  ]
+ },
+ {
+  "name": "x_no_hist",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag"
+  ]
+ },
+ {
+  "name": "x_plus_uid",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "feats": [
+   "user",
+   "item",
+   "iid",
+   "tab",
+   "ustat",
+   "istat",
+   "utag",
+   "hist",
+   "uid"
+  ]
+ }
+]

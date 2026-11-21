@@ -1,0 +1,113 @@
+[
+ {
+  "name": "x_fm",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "fm"
+ },
+ {
+  "name": "x_deepfm",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "deepfm"
+ },
+ {
+  "name": "x_dcn1",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcn",
+  "n_cross": 1
+ },
+ {
+  "name": "x_dcn2",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcn",
+  "n_cross": 2
+ },
+ {
+  "name": "x_dcn3",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcn",
+  "n_cross": 3
+ },
+ {
+  "name": "x_dcn2_par",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcn",
+  "n_cross": 2,
+  "cross_mode": "parallel"
+ },
+ {
+  "name": "x_dcnm1",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcnm",
+  "n_cross": 1
+ },
+ {
+  "name": "x_dcnm2",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcnm",
+  "n_cross": 2
+ },
+ {
+  "name": "x_dcnm3",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcnm",
+  "n_cross": 3
+ },
+ {
+  "name": "x_dcnm2_par",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcnm",
+  "n_cross": 2,
+  "cross_mode": "parallel"
+ },
+ {
+  "name": "x_dcnm2_r64",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "cross": "dcnm",
+  "n_cross": 2,
+  "cross_rank": 64
+ }
+]

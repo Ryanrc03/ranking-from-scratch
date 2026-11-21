@@ -1,0 +1,159 @@
+[
+ {
+  "name": "dx_base",
+  "seeds": [
+   0
+  ]
+ },
+ {
+  "name": "dx_din",
+  "seeds": [
+   0
+  ],
+  "seq": "din"
+ },
+ {
+  "name": "dx_din_keep",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_din_side",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_side": [
+   "tag",
+   "gap"
+  ]
+ },
+ {
+  "name": "dx_din_side_sm",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_side": [
+   "tag",
+   "gap"
+  ],
+  "seq_softmax": true
+ },
+ {
+  "name": "dx_din_expo",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ]
+ },
+ {
+  "name": "dx_din_expo_keep",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_din_expo100",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "hist_len": 100,
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_din_expo_sm",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "seq_softmax": true,
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_simtag",
+  "seeds": [
+   0
+  ],
+  "sim": "tag",
+  "seq_side": [
+   "gap",
+   "fb"
+  ]
+ },
+ {
+  "name": "dx_din_expo_simtag",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "sim": "tag",
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_din_expo_simsoft",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "sim": "soft",
+  "seq_keep_mean": true
+ },
+ {
+  "name": "dx_din_expo_d32",
+  "seeds": [
+   0
+  ],
+  "seq": "din",
+  "seq_src": "expo",
+  "seq_side": [
+   "tag",
+   "gap",
+   "fb"
+  ],
+  "seq_keep_mean": true,
+  "dim": 32
+ }
+]

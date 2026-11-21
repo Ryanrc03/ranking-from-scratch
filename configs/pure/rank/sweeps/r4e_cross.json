@@ -1,0 +1,71 @@
+[
+ {
+  "name": "e_fm",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "fm"
+ },
+ {
+  "name": "e_deepfm",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "deepfm"
+ },
+ {
+  "name": "e_dcn2",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "dcn",
+  "n_cross": 2
+ },
+ {
+  "name": "e_dcnm2",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "dcnm",
+  "n_cross": 2
+ },
+ {
+  "name": "e_dcnm2_par",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "expo_head": true,
+  "neg_ratio": 1.0,
+  "epochs": 10,
+  "patience": 3,
+  "cross": "dcnm",
+  "n_cross": 2,
+  "cross_mode": "parallel"
+ }
+]
