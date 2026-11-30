@@ -446,3 +446,5 @@ tests/pure/                   共用部分的测试；tests/pure/recall/ 是召�
 - listwise 重排与 MMR 的 NDCG – 多样性权衡；LLM 重排在冷门视频上的增益。
 
 具体数字等实验出来再填，包括与预期不符的那些。
+
+实际写法（2026-11-30，召回与精排三轮做完后，带数字）见 [WRITEUP 第 8 节](WRITEUP.zh-CN.md)。
