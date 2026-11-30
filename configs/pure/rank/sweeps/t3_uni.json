@@ -1,0 +1,4 @@
+[
+ {"name": "t3_uni", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "cross": "uni", "n_cross": 2, "xf_dim": 32, "eval_batch": 4096},
+ {"name": "t3_uni_group", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "cross": "uni", "n_cross": 2, "xf_dim": 64, "eval_batch": 4096, "xf_tokens": "group", "xf_heads": 4}
+]

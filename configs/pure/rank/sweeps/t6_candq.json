@@ -1,0 +1,7 @@
+[
+ {"name": "t6_e0_candq50", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "neg_cand": 0.5, "neg_cand_logq": true},
+ {"name": "t6_e0_candq90", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "neg_cand": 0.9, "neg_cand_logq": true},
+ {"name": "t6_e0_candq25", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "neg_cand": 0.25, "neg_cand_logq": true},
+ {"name": "t6_din_candq50", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din", "neg_cand": 0.5, "neg_cand_logq": true},
+ {"name": "t6_bst_candq50", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "target", "eval_batch": 16384, "neg_cand": 0.5, "neg_cand_logq": true}
+]

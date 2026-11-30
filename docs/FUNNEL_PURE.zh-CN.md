@@ -1,6 +1,6 @@
 # KuaiRand-Pure 全漏斗推荐系统：方案
 
-写于 2026-11-17。状态：**召回的 1000 候选已落盘（2026-11-18，[RECALL_RESULTS §10](RECALL_RESULTS.zh-CN.md)），阶段 A 的精排已做完（2026-11-20，设计 [RANK_PURE](RANK_PURE.zh-CN.md)，结果 [RANK_RESULTS](RANK_RESULTS.zh-CN.md)；第二轮：几率形式、级联特征、DIN / SIM、std 尺子的假象，[RANK2_RESULTS](RANK2_RESULTS.zh-CN.md)，2026-11-21），粗排与重排未动**。
+写于 2026-11-17。状态：**召回的 1000 候选已落盘（2026-11-18，[RECALL_RESULTS §10](RECALL_RESULTS.zh-CN.md)），阶段 A 的精排已做完（2026-11-20，设计 [RANK_PURE](RANK_PURE.zh-CN.md)，结果 [RANK_RESULTS](RANK_RESULTS.zh-CN.md)；第二轮：几率形式、级联特征、DIN / SIM、std 尺子的假象，[RANK2_RESULTS](RANK2_RESULTS.zh-CN.md)，2026-11-21；第三轮：Transformer 结构、候选内负例、候选集上的 listwise 模型，[RANK3_TRANSFORMER](RANK3_TRANSFORMER.zh-CN.md)，2026-11-30），粗排与重排未动**。
 
 **精排的结果改变了后面两级的参照物**：精排单独重排召回前 200，std HR@10 不如召回原序（test 0.186 对 0.300），与召回序融合（精排权重 0.25）后持平（0.305）；候选放宽到 1000 时精排单独排序更差。阶段 A 的输出取融合序；阶段 B 的三条臂都以融合序为准。5.3 节原设想里的 DIN、时长回归头、融合权重没有做。
 

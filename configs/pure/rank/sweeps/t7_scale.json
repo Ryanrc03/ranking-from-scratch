@@ -1,0 +1,8 @@
+[
+ {"name": "t7_e0_f25", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 40, "patience": 6, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "train_frac": 0.25, "evals_per_epoch": 1},
+ {"name": "t7_din_expo_f25", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 40, "patience": 6, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din", "train_frac": 0.25, "evals_per_epoch": 1},
+ {"name": "t7_early_f25", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 40, "patience": 6, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384, "train_frac": 0.25, "evals_per_epoch": 1},
+ {"name": "t7_e0_f50", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 20, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "train_frac": 0.5, "evals_per_epoch": 1},
+ {"name": "t7_din_expo_f50", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 20, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din", "train_frac": 0.5, "evals_per_epoch": 1},
+ {"name": "t7_early_f50", "seeds": [0, 1], "expo_head": true, "neg_ratio": 1.0, "epochs": 20, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384, "train_frac": 0.5, "evals_per_epoch": 1}
+]

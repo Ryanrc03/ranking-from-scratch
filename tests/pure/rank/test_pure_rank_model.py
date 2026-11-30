@@ -188,3 +188,77 @@ def test_odds_form_orders_by_feedback_probability_times_exposure_odds():
     M.cfg = {"expo_alpha": 1.0, "expo_form": "prob"}
     assert torch.allclose(task_probs(M, z, joint=True)[:, 0], torch.sigmoid(z[:, 0]) * torch.sigmoid(z[:, 1]))
     assert torch.allclose(task_probs(M, z, joint=False)[:, 0], torch.sigmoid(z[:, 0]))
+
+
+def test_candidate_lists_keep_the_items_up_to_a_rank_code():
+    from kurec.pure.rank.cascade import candidate_lists, rank_codes
+    scores = torch.tensor([[0.9, 0.1, 0.5, 0.3], [0.1, 0.2, 0.3, 0.4]])
+    codes = rank_codes(scores)  # floor(2.4 * log2(rank + 1)): ranks 0, 1, 2, 3 -> codes 0, 2, 3, 4
+    lists = candidate_lists(codes, max_code=2)
+    assert lists.shape == (2, 2) and sorted(lists[0].tolist()) == [0, 2] and sorted(lists[1].tolist()) == [2, 3]
+    assert candidate_lists(codes.numpy(), max_code=0).tolist() == [[0], [3]]
+
+
+def test_negatives_from_the_retrieval_candidates_of_the_latest_cut():
+    d = _data()
+    tr = d.rows["train"]  # (u, i, t): (0, 0, T0), (0, 1, T0), (0, 2, T0 + 10), (1, 2, T0 + 1)
+    # one cut at T0 + 1: user 0's candidates are {2}, user 1's are {0}
+    d.set_candidates(np.array([T0 + 1]), torch.tensor([[[2], [0]]]))
+    torch.manual_seed(0)
+    nb = negatives(d, tr, t(2, 3), k=40, cand=1.0)
+    src = nb["src"]
+    assert set(src.tolist()) == {2, 3}
+    assert torch.equal(nb["i"], torch.where(src == 2, 2, 0))  # rows at or after the cut: from the user's list
+    assert torch.equal(nb["stats"], d.stats(nb["u"], nb["i"], tr["t"][src]))
+    early = negatives(d, tr, t(0, 1), k=200, cand=1.0)  # before the first cut there is no list: uniform over the pool
+    assert set(early["i"].tolist()) == {0, 1, 2}
+    half = negatives(d, tr, t(2), k=400, cand=0.5)
+    share = float((half["i"] == 2).float().mean())  # half from the list {2}, half uniform over 3 items
+    assert 0.55 < share < 0.78
+    d.neg_cands = None
+    with pytest.raises(ValueError):
+        negatives(d, tr, t(2), k=4, cand=0.5)
+
+
+def test_train_with_candidate_negatives():
+    d = _data()
+    d.set_candidates(np.array([T0 + 1]), torch.tensor([[[2], [0]]]))
+
+    class Ev:
+        def evaluate(self, model):
+            return {"sel": 0.0}
+
+    cfg = {"dim": 4, "bottom": [8], "tower": [4], "epochs": 1, "batch": 2, "evals_per_epoch": 1, "expo_head": True,
+           "neg_ratio": 1.0, "neg_cand": 0.5}
+    _, best, _ = train(cfg, d, Ev(), log=lambda *_: None)
+    assert np.isfinite(best["train_loss"])
+
+
+def test_candidate_sampling_offset_is_the_log_density_ratio_to_uniform():
+    import math
+    d = _data()
+    d.set_candidates(np.array([T0 + 1]), torch.tensor([[[2], [0]]]))  # user 0: {2}, user 1: {0}; 3 items, lists of 1
+    # share 0.5: an item of the list is drawn with density 0.5 / 3 + 0.5 / 1, any other with 0.5 / 3; uniform is 1 / 3
+    off = d.cand_offset(t(0, 0, 1, 1, 0), t(2, 1, 0, 2, 2), t(T0 + 10, T0 + 10, T0 + 1, T0 + 5, T0), 0.5)
+    want = [math.log(0.5 + 0.5 * 3), math.log(0.5), math.log(0.5 + 0.5 * 3), math.log(0.5), 0.0]  # last: before the cut
+    assert off.tolist() == pytest.approx(want)
+    assert d.cand_offset(t(0), t(2), t(T0 + 10), 1.0).item() == pytest.approx(math.log(3.0))
+    assert d.cand_offset(t(0), t(1), t(T0 + 10), 1.0).item() < -20  # never drawn: the pair cannot be a negative
+
+
+def test_train_with_corrected_candidate_negatives_keeps_the_uniform_target():
+    # with the correction the exposure logit estimates log p(exposed) / uniform whatever the share of list negatives:
+    # an item that is always the list negative and never exposed must not end below an item that is never sampled
+    d = _data()
+    d.set_candidates(np.array([T0 + 1]), torch.tensor([[[2], [0]]]))
+
+    class Ev:
+        def evaluate(self, model):
+            return {"sel": 0.0}
+
+    cfg = {"dim": 4, "bottom": [8], "tower": [4], "epochs": 1, "batch": 2, "evals_per_epoch": 1, "expo_head": True,
+           "neg_ratio": 1.0, "neg_cand": 0.5, "neg_cand_logq": True}
+    _, best, _ = train(cfg, d, Ev(), log=lambda *_: None)
+    assert np.isfinite(best["train_loss"])
+    plain = train({**cfg, "neg_cand_logq": False}, d, Ev(), log=lambda *_: None)[1]
+    assert plain["train_loss"] != best["train_loss"]

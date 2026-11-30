@@ -1,0 +1,5 @@
+[
+ {"name": "t2_xf", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "tf", "n_cross": 2, "xf_dim": 16, "eval_batch": 16384},
+ {"name": "t2_xf_d32", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "tf", "n_cross": 2, "xf_dim": 32, "eval_batch": 16384},
+ {"name": "t2_xf_group", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "tf", "n_cross": 2, "xf_dim": 64, "eval_batch": 16384, "xf_tokens": "group", "xf_heads": 4}
+]

@@ -8,6 +8,9 @@ codes, ids, the mean-pooled click history), so the same fields feed each interac
           dcn      cross layers x_{l+1} = x0 * (x_l . w) + b + x_l (Wang et al. 2017)
           dcnm     x_{l+1} = x0 * (W x_l + b) + x_l (DCN-M / DCN-v2, Wang et al. 2021); cross_rank > 0 factorises W
   cross_mode = stacked (cross output feeds the multi-task part) or parallel (cross output is concatenated to every tower input)
+          tf       self-attention over the field tokens, n_cross layers (AutoInt); stacked or parallel like dcn
+          uni      one transformer over the event sequence and the field tokens (a small OneTrans); its output, the
+                   states of the field tokens, feeds the multi-task part
   mtl = shared (one bottom MLP), mmoe (experts + a softmax gate per task), ple (one CGC layer: task-specific + shared experts)
 
 expo_head adds one more logit, trained to tell exposure rows from sampled unexposed pairs. The feedback heads are then
@@ -20,7 +23,8 @@ import torch
 from torch import nn
 
 from kurec.models.deep import CrossLayer, FieldEmbedding, mlp
-from kurec.pure.rank.data import LABELS, N_GAP, N_STALE, N_TAB, STAT_GROUPS, RankData
+from kurec.pure.rank.data import LABELS, N_GAP, N_PLAY, N_STALE, N_TAB, STAT_GROUPS, RankData
+from kurec.pure.rank.transformer import FieldTransformer, SeqTransformer, Unified
 
 GROUPS = ("user", "uid", "item", "iid", "tab", "ustat", "istat", "utag", "rt", "tab1", "ctx", "cf", "tt", "stale", "hist")
 DEFAULTS = dict(
@@ -29,13 +33,24 @@ DEFAULTS = dict(
     mtl="shared", bottom=[256, 128], tower=[64], n_experts=4, n_specific=1,
     cross="none", n_cross=2, cross_mode="stacked", cross_rank=0, dropout=0.0,
     neg_ratio=0.0, neg_weight=1.0, expo_head=False, expo_alpha=1.0, expo_form="prob",
+    # neg_cand: share of the sampled negatives drawn from the user's out-of-fold retrieval candidates; neg_cand_logq:
+    # subtract the log sampling-density ratio from the exposure logit in training (RankData.cand_offset)
+    neg_cand=0.0, neg_cand_logq=False,
     stale_prob=0.0, stale_days=7.0, snap_stale=0, other_tab_weight=1.0, neg_inbatch=0.0,
-    # sequence part of the "hist" group. seq: mean (mean-pooled click ids) or din (target attention over seq_src);
+    # sequence part of the "hist" group. seq: mean (mean-pooled click ids), din (target attention over seq_src) or
+    # tf (a transformer over seq_src and the candidate, tf_mode target | din | early | pool: transformer.SeqTransformer);
     # sim: none, tag (attention over the user's last sim_k exposures with the candidate's tag) or soft (attention over the
     # sim_k events of the last sim_pool of sim_src that are closest to the candidate by embedding inner product)
     seq="mean", seq_src="click", seq_keep_mean=False, seq_side=[], seq_softmax=False, din_hidden=[64, 32],
     sim="none", sim_k=20, sim_src="expo", sim_pool=200,
+    tf_mode="target", tf_dim=32, tf_layers=1, tf_heads=2, tf_ff=2, tf_dropout=0.0, tf_pos=True,
+    tf_isolate=False,  # tokens attend to themselves only (no attention among events): a per-event MLP, then the pooling
+    # cross = "tf" / "uni": width, heads, FFN multiple and dropout of the stack (n_cross layers); xf_tokens: one token
+    # per field or per feature group (groups above xf_group_max fields are cut); uni_mask: causal or full
+    xf_dim=32, xf_heads=2, xf_ff=2, xf_dropout=0.0, xf_tokens="field", xf_group_max=8, uni_mask="causal",
     lr=1e-3, wd=0.0, batch=4096, epochs=8, evals_per_epoch=2, patience=4, select_on="sel",
+    warmup=0, clip=0.0, eval_batch=0,  # linear lr warm-up steps; gradient-norm clip; rows per scoring batch (0: default)
+    train_frac=1.0,  # share of the train rows used for gradients (a fixed random subset per seed)
 )
 
 
@@ -132,22 +147,32 @@ class Ranker(nn.Module):
             nn.init.normal_(self.iid.weight, std=0.01)
         self.seq_parts, self.side, self.att = [], nn.ModuleDict(), nn.ModuleDict()
         if "hist" in self.feats:
-            if cfg["seq"] not in ("mean", "din") or cfg["sim"] not in ("none", "tag", "soft"):
+            if cfg["seq"] not in ("mean", "din", "tf") or cfg["sim"] not in ("none", "tag", "soft"):
                 raise ValueError(f"unknown seq {cfg['seq']!r} / sim {cfg['sim']!r}")
             self.seq_parts = (["mean"] if cfg["seq"] == "mean" or cfg["seq_keep_mean"] else []) + \
-                (["din"] if cfg["seq"] == "din" else []) + (["sim"] if cfg["sim"] != "none" else [])
-            side = {"tag": data.n_tag, "gap": N_GAP + 1, "fb": 3}
+                ([cfg["seq"]] if cfg["seq"] != "mean" else []) + (["sim"] if cfg["sim"] != "none" else [])
+            # per-event side embeddings: tag, gap to the sample, feedback, play-ratio code, the tab of the event
+            side = {"tag": data.n_tag, "gap": N_GAP + 1, "fb": 3, "play": N_PLAY, "etab": N_TAB}
             if set(cfg["seq_side"]) - set(side):
                 raise ValueError(f"unknown seq_side {cfg['seq_side']}")
             self.side = nn.ModuleDict({k: nn.Embedding(side[k], d) for k in cfg["seq_side"]})
             for e in self.side.values():
                 nn.init.normal_(e.weight, std=0.01)
-            self.att = nn.ModuleDict({p: TargetAttention(d, cfg["din_hidden"], cfg["seq_softmax"]) for p in self.seq_parts if p != "mean"})
-        self.n_fields = sum(len(self.cards[g]) for g in self.cat_groups) + ("iid" in self.feats) + len(self.seq_parts)
+            din = lambda: TargetAttention(d, cfg["din_hidden"], cfg["seq_softmax"])  # noqa: E731
+            self.att = nn.ModuleDict({p: SeqTransformer(
+                d, cfg["hist_len"], cfg["tf_mode"], cfg["tf_dim"], cfg["tf_layers"], cfg["tf_heads"], cfg["tf_ff"],
+                cfg["tf_dropout"], cfg["tf_pos"], din() if cfg["tf_mode"] == "din" else None, cfg["tf_isolate"]) if p == "tf" else din()
+                for p in self.seq_parts if p != "mean"})
+        # fields per group, in the order fields() concatenates them
+        self.group_sizes = [len(self.cards[g]) for g in self.cat_groups] + [1] * (("iid" in self.feats) + len(self.seq_parts))
+        self.n_fields = sum(self.group_sizes)
         D = self.n_fields * d
         kind = cfg["cross"]
-        if kind not in ("none", "fm", "deepfm", "dcn", "dcnm"):
+        if kind not in ("none", "fm", "deepfm", "dcn", "dcnm", "tf", "uni"):
             raise ValueError(f"unknown cross {kind!r}")
+        if kind == "uni" and ("hist" not in self.feats or cfg["uni_mask"] not in ("causal", "full") or cfg["seq_src"] == "tag"):
+            raise ValueError("cross 'uni' reads the event sequence (the 'hist' group; not the candidate-dependent 'tag' "
+                             "sequence); uni_mask is causal or full")
         if kind in ("fm", "deepfm"):
             self.lin = nn.ModuleDict({g: FieldEmbedding(self.cards[g], T) for g in self.cat_groups})
             if "iid" in self.feats:
@@ -162,9 +187,15 @@ class Ranker(nn.Module):
             make = (lambda: CrossV1(D)) if kind == "dcn" else \
                 (lambda: CrossLowRank(D, cfg["cross_rank"])) if cfg["cross_rank"] else (lambda: CrossLayer(D))
             self.cross = nn.ModuleList(make() for _ in range(cfg["n_cross"]))
-        self.parallel = kind in ("dcn", "dcnm") and cfg["cross_mode"] == "parallel"
-        self.mtl = MTL(D, T, cfg["mtl"], cfg["bottom"], cfg["n_experts"], cfg["n_specific"], cfg["dropout"])
-        towers = [mlp(self.mtl.out_dim + (D if self.parallel else 0), cfg["tower"], cfg["dropout"]) for _ in range(T)]
+        C = D  # width of the cross part's output
+        if kind in ("tf", "uni"):
+            xf = (cfg["xf_dim"], cfg["n_cross"], cfg["xf_heads"], cfg["xf_ff"], cfg["xf_dropout"], cfg["xf_tokens"], cfg["xf_group_max"])
+            self.xf = FieldTransformer(self.group_sizes, d, *xf) if kind == "tf" else \
+                Unified(self.group_sizes, d, cfg["hist_len"], *xf, cfg["tf_pos"], cfg["uni_mask"] == "causal")
+            C = self.xf.out_dim
+        self.parallel = kind in ("dcn", "dcnm", "tf") and cfg["cross_mode"] == "parallel"
+        self.mtl = MTL(D if self.parallel else C, T, cfg["mtl"], cfg["bottom"], cfg["n_experts"], cfg["n_specific"], cfg["dropout"])
+        towers = [mlp(self.mtl.out_dim + (C if self.parallel else 0), cfg["tower"], cfg["dropout"]) for _ in range(T)]
         self.towers = nn.ModuleList(t for t, _ in towers)
         self.heads = nn.ModuleList(nn.Linear(towers[0][1], 1) for _ in range(T))
 
@@ -197,8 +228,9 @@ class Ranker(nn.Module):
                 parts.append(self.att[p](h, q, mask)[:, None])
         return torch.cat(parts, dim=1)
 
-    def token(self, items, data: RankData, fb=None, gap=None) -> torch.Tensor:
-        """Embedding of events (or of the candidate, which has no feedback and no gap): id plus the side embeddings."""
+    def token(self, items, data: RankData, fb=None, gap=None, more=None) -> torch.Tensor:
+        """Embedding of events (or of the candidate, which has no feedback and no gap): id plus the side embeddings.
+        more: the seq_events dict of the events, for the "play" and "etab" sides."""
         h = self.iid(items)
         if "tag" in self.side:
             h = h + self.side["tag"](data.item_tag[items])
@@ -206,19 +238,25 @@ class Ranker(nn.Module):
             h = h + self.side["fb"](fb)
         if "gap" in self.side and gap is not None:
             h = h + self.side["gap"](gap)
+        if "play" in self.side and more is not None:
+            h = h + self.side["play"](more["play"])
+        if "etab" in self.side and more is not None:
+            h = h + self.side["etab"](more["tab"])
         return h
 
+    def events(self, name: str, b: dict, data: RankData, n: int):
+        """([B, n, dim] tokens, [B, n] mask) of the n most recent events of sequence `name`."""
+        e = data.seq_events(name, b, n)
+        return self.token(e["items"], data, e["fb"], e["gap"], e), e["mask"]
+
     def sequence(self, part: str, b: dict, data: RankData, q: torch.Tensor):
-        """([B, n, dim] event embeddings, [B, n] mask) of the "din" or the "sim" part."""
+        """([B, n, dim] event embeddings, [B, n] mask) of the "din" / "tf" part or of the "sim" part."""
         cfg = self.cfg
-        if part == "din":
-            items, fb, gap, mask = data.seq(cfg["seq_src"], b, cfg["hist_len"])
-            return self.token(items, data, fb, gap), mask
+        if part in ("din", "tf"):
+            return self.events(cfg["seq_src"], b, data, cfg["hist_len"])
         if cfg["sim"] == "tag":
-            items, fb, gap, mask = data.seq("tag", b, cfg["sim_k"])
-            return self.token(items, data, fb, gap), mask
-        items, fb, gap, mask = data.seq(cfg["sim_src"], b, cfg["sim_pool"])  # soft search: top-k by inner product
-        h = self.token(items, data, fb, gap)
+            return self.events("tag", b, data, cfg["sim_k"])
+        h, mask = self.events(cfg["sim_src"], b, data, cfg["sim_pool"])  # soft search: top-k by inner product
         score = (h.detach() * q.detach()[:, None, :]).sum(-1).masked_fill(~mask, float("-inf"))
         top = score.topk(min(cfg["sim_k"], score.shape[1]), dim=1).indices
         return h.gather(1, top[:, :, None].expand(-1, -1, h.shape[-1])), mask.gather(1, top)
@@ -227,6 +265,11 @@ class Ranker(nn.Module):
         """[B, T]: sum of one scalar per (field value, task)."""
         out = sum(self.lin[g](self._codes(g, b, data)).sum(1) for g in self.cat_groups)
         return out + self.lin_iid(b["i"]) if "iid" in self.feats else out
+
+    def uni_states(self, b: dict, data: RankData, e: torch.Tensor | None = None) -> torch.Tensor:
+        """[B, hist_len + n_tokens, xf_dim] states of the unified stack: the events (most recent first), then the fields."""
+        h, mask = self.sequence("din", b, data, None)
+        return self.xf.states(self.fields(b, data) if e is None else e, h, mask)
 
     def forward(self, b: dict, data: RankData) -> torch.Tensor:
         e = self.fields(b, data)
@@ -244,6 +287,11 @@ class Ranker(nn.Module):
             for layer in self.cross:
                 xl = layer(x0, xl)
             z, c = (x0, xl) if self.parallel else (xl, None)
+        elif kind == "tf":
+            xl = self.xf(e)
+            z, c = (x0, xl) if self.parallel else (xl, None)
+        elif kind == "uni":
+            z = self.uni_states(b, data, e)[:, self.cfg["hist_len"]:].flatten(1)
         logits = []
         for t, h in enumerate(self.mtl(z)):
             h = torch.cat([h, c], dim=1) if c is not None else h

@@ -43,6 +43,8 @@ CF_BINS = 30
 CF_HIST = 50
 N_GAP = 15  # codes of log2(hours since the event)
 N_STALE = 9  # code 0 = features at the sample's own time, k = features k - 1 to k days old (capped)
+PLAY_EDGES = (0.05, 0.15, 0.3, 0.6, 0.9, 1.2, 2.0)  # bins of play time / duration of a sequence event
+N_PLAY = len(PLAY_EDGES) + 3  # 0 = not played, 1.. = ratio bins, last = unknown duration
 
 
 def count_code(n: torch.Tensor, cap: int) -> torch.Tensor:
@@ -54,6 +56,14 @@ def rate_code(c: torch.Tensor, n: torch.Tensor, p0: float, a: float = PRIOR_N, t
     """Bin of the smoothed rate (c + a * p0) / (n + a) over [0, top]: bins + 1 codes."""
     r = (c.float() + a * p0) / (n.float() + a).clamp(min=1e-9)
     return (r / top * bins).long().clamp(0, bins)
+
+
+def play_code(play_ms: np.ndarray, duration_ms: np.ndarray) -> np.ndarray:
+    """Code of how much of the video an exposure played: 0 = nothing, then the bin of play time / duration, and
+    N_PLAY - 1 when the duration is unknown."""
+    play, dur = np.asarray(play_ms, dtype=np.float64), np.asarray(duration_ms, dtype=np.float64)
+    code = 1 + np.searchsorted(np.asarray(PLAY_EDGES), play / np.maximum(dur, 1.0), side="right")
+    return np.where(dur <= 0, N_PLAY - 1, np.where(play <= 0, 0, code)).astype(np.int64)
 
 
 def gap_code(ms: torch.Tensor, n: int) -> torch.Tensor:
@@ -114,6 +124,7 @@ class RankData:
         # tt = (snapshot times [K] ascending, rank codes [K, n_users, n_items] uint8): the "tt" field; without it the
         # field is the "no snapshot" code everywhere
         self.tt_times = self.tt_codes = None
+        self.neg_times = self.neg_cands = None  # set_candidates(): retrieval candidates to draw negatives from
         if tt is not None:
             self.tt_times = torch.as_tensor(np.asarray(tt[0], dtype=np.int64), device=device)
             self.tt_codes = torch.as_tensor(np.asarray(tt[1]), device=device)
@@ -141,10 +152,16 @@ class RankData:
         dev_t = lambda a: torch.as_tensor(a, device=device)  # noqa: E731
         self.seq_src = {"expo": (self.s_user, dev_t(i[self.s_user.order]), dev_t(fb[self.s_user.order])),
                         "tag": (self.s_ut, dev_t(i[self.s_ut.order]), dev_t(fb[self.s_ut.order]))}
+        # more about each event, for the sequence parts that ask for it: play-ratio code and the tab it was shown in
+        more = lambda f: {"play": play_code(f["play_time_ms"].to_numpy(), f["duration_ms"].to_numpy()),  # noqa: E731
+                          "tab": np.clip(f["tab"].to_numpy().astype(np.int64), 0, N_TAB - 1)}
+        ext = more(std)
+        self.seq_more = {name: {k: dev_t(v[s.order]) for k, v in ext.items()} for name, s in (("expo", self.s_user), ("tag", self.s_ut))}
         clk = std.filter(pl.col("is_click") == 1).sort(["u", "time_ms", "i"])
         self.s_hist = Stream(clk["u"].to_numpy(), clk["time_ms"].to_numpy(), {}, n_users, device)
         self.hist_item = torch.as_tensor(clk["i"].to_numpy().astype(np.int64), device=device)
         self.seq_src["click"] = (self.s_hist, self.hist_item, 1 + torch.as_tensor(clk["long_view"].to_numpy().astype(np.int64), device=device))
+        self.seq_more["click"] = {k: dev_t(v[self.s_hist.order]) for k, v in more(clk).items()}
 
         tr = std.filter(pl.col("split") == 0)
         self.p0 = {k: float(tr[c].mean()) for k, c in (("click", "is_click"), ("lv", "long_view"), ("like", "is_like"))}
@@ -201,6 +218,28 @@ class RankData:
         q = torch.linspace(0, 1, CF_BINS + 1, device=self.device)[1:-1]
         self.cf_edges = [torch.quantile(c[c > 0], q) if bool((c > 0).any()) else torch.zeros(CF_BINS - 1, device=self.device)
                          for c in v.T]
+
+    def set_candidates(self, times, lists) -> None:
+        """Out-of-fold retrieval candidates for sampling negatives (train.negatives): times [K] ascending, the cuts
+        inside the train window; lists [K, n_users, M] item ids, each user's first M items of the tower fitted on the
+        events before that cut (kurec/pure/rank/cascade.py)."""
+        self.neg_times = torch.as_tensor(np.asarray(times, dtype=np.int64), device=self.device)
+        self.neg_cands = torch.as_tensor(lists).to(self.device)
+        k, n, m = self.neg_cands.shape
+        self.neg_member = torch.zeros(k, n, self.n_items, dtype=torch.bool, device=self.device)
+        for c in range(k):  # one cut at a time: scatter wants int64 indices
+            self.neg_member[c].scatter_(1, self.neg_cands[c].long(), True)
+
+    def cand_offset(self, u, i, t, share: float) -> torch.Tensor:
+        """[B] log of (density of drawing item i as a negative for (u, t)) / (uniform density), when a share `share`
+        of the negatives comes from the user's candidate list of the latest cut at or before t and the rest is
+        uniform: log((1 - share) + share * n_items / M * [i in the list]); 0 for rows before the first cut.
+        Subtracted from the exposure logit in training, it keeps that logit an estimate of the log ratio to the
+        uniform density (the logQ correction of sampled softmax), so only where the negatives fall changes."""
+        cut = torch.searchsorted(self.neg_times, t, right=True) - 1
+        inside = self.neg_member[cut.clamp(min=0), u, i].float()
+        w = (1.0 - share) + share * self.n_items / self.neg_cands.shape[2] * inside
+        return torch.where(cut >= 0, torch.log(w.clamp(min=1e-12)), torch.zeros_like(w))
 
     def tt_code(self, u, i, t) -> torch.Tensor:
         """[B, 1]: the candidate's rank code at the latest snapshot at or before t (N_RANK when there is none)."""
@@ -314,18 +353,24 @@ class RankData:
             return torch.zeros_like(idx), torch.zeros_like(mask)
         return self.hist_item[idx.clamp(min=0)], mask
 
-    def seq(self, name: str, b: dict, n: int):
-        """The n most recent events before b["t"] of one sequence, most recent first: (items, feedback codes, gap codes,
-        mask), each [B, n]. name: "click" (the user's clicks), "expo" (all the user's standard exposures), "tag" (the
+    def seq_events(self, name: str, b: dict, n: int) -> dict:
+        """The n most recent events before b["t"] of one sequence, most recent first, each entry [B, n]: "items", "fb"
+        (feedback codes), "gap" (codes of the time to the sample), "mask", and "play" / "tab" (play-ratio code and tab
+        of the event). name: "click" (the user's clicks), "expo" (all the user's standard exposures), "tag" (the
         user's exposures of items sharing the candidate's tag: the hard search of SIM)."""
         s, item, fb = self.seq_src[name]
         e = b["u"] * self.n_tag + self.item_tag[b["i"]] if name == "tag" else b["u"]
         if item.numel() == 0:
             z = torch.zeros(e.numel(), n, dtype=torch.long, device=self.device)
-            return z, z, z, z.bool()
+            return {"items": z, "fb": z, "gap": z, "mask": z.bool(), "play": z, "tab": z}
         idx, mask = s.last(e, b["t"], n)
         gap = gap_code(b["t"][:, None] - s.time[idx], N_GAP - 1)
-        return item[idx], fb[idx], gap, mask
+        return {"items": item[idx], "fb": fb[idx], "gap": gap, "mask": mask, **{k: v[idx] for k, v in self.seq_more[name].items()}}
+
+    def seq(self, name: str, b: dict, n: int):
+        """(items, feedback codes, gap codes, mask) of seq_events."""
+        e = self.seq_events(name, b, n)
+        return e["items"], e["fb"], e["gap"], e["mask"]
 
     def batch(self, rows: dict, idx) -> dict:
         return {"u": rows["u"][idx], "i": rows["i"][idx], "tab": rows["tab"][idx], "stats": rows["stats"][idx].long(),

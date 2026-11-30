@@ -36,3 +36,19 @@ def test_paired_seed_diff_averages_equal_seed_counts():
     assert mean[:2].tolist() == pytest.approx([0.7, 0.6]) and cnt is n
     d, lo, hi = paired_seed_diff(a, b, "k", n_boot=200)  # third seed of a is not used; NaN user dropped
     assert d == pytest.approx((0.2 * 10 + 0.1 * 30) / 40) and lo <= d <= hi
+
+
+def test_attention_profile_is_the_share_relative_to_uniform():
+    from kurec.pure.rank.analysis import attention_profile
+
+    # two rows; weights of the candidate over [itself, event 0 (most recent), event 1, event 2]
+    w = np.array([[0.4, 0.3, 0.2, 0.1], [0.5, 0.5, 0.0, 0.0]])
+    mask = np.array([[True, True, True], [True, False, False]])
+    fb = np.array([[1, 0, 0], [2, 0, 0]])
+    same = np.array([[True, False, False], [False, False, False]])
+    p = attention_profile(w, mask, {"fb": fb, "same_tag": same.astype(int)})
+    assert p["self"] == pytest.approx(0.45) and p["rows"] == 2
+    # row 0: event shares 0.5, 1/3, 1/6 of the attention on events, times 3 events -> 1.5, 1.0, 0.5; row 1: 1.0
+    assert p["rank"][:3] == pytest.approx([1.25, 1.0, 0.5])
+    assert p["fb"] == pytest.approx({0: 0.75, 1: 1.5, 2: 1.0}) and p["fb_n"] == {0: 2, 1: 1, 2: 1}
+    assert p["same_tag"] == pytest.approx({0: (1.0 + 0.5 + 1.0) / 3, 1: 1.5})

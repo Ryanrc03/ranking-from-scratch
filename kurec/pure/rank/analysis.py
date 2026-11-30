@@ -44,3 +44,25 @@ def paired_seed_diff(a: list[dict], b: list[dict], key: str, n_boot: int = 1000,
     ua, n = seed_mean_auc(a[:k], key)
     ub, _ = seed_mean_auc(b[:k], key)
     return paired_bootstrap(ua, ub, n_boot=n_boot, seed=seed, weights=n)
+
+
+def attention_profile(w: np.ndarray, mask: np.ndarray, groups: dict[str, np.ndarray]) -> dict:
+    """Where the candidate token of a sequence transformer looks. w [N, 1 + n]: its attention weights over itself
+    (column 0) and the n events, most recent first; mask [N, n] valid events; groups: integer codes [N, n] per event.
+
+    Every event's weight is expressed relative to a uniform spread over the row's events (its share of the attention
+    on events times the number of events), so 1.0 means "no preference". Returns the mean weight on the candidate
+    itself ("self"), the mean relative weight per recency rank ("rank") and per code of every group, with event
+    counts under "<group>_n". Rows without events are left out."""
+    has = mask.any(1)
+    w, mask = w[has], mask[has]
+    ev = w[:, 1:] * mask
+    rel = ev / np.clip(ev.sum(1, keepdims=True), 1e-12, None) * mask.sum(1, keepdims=True)
+    out = {"rows": int(has.sum()), "self": float(w[:, 0].mean()),
+           "rank": [float(rel[mask[:, r], r].mean()) if mask[:, r].any() else float("nan") for r in range(mask.shape[1])]}
+    for name, codes in groups.items():
+        codes = codes[has]
+        vals = np.unique(codes[mask])
+        out[name] = {int(v): float(rel[mask & (codes == v)].mean()) for v in vals}
+        out[f"{name}_n"] = {int(v): int((mask & (codes == v)).sum()) for v in vals}
+    return out

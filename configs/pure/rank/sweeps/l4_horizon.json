@@ -1,0 +1,5 @@
+[
+ {"name": "l4_h12", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 0.5, "lw_span_days": 0.5, "evals_per_epoch": 4},
+ {"name": "l4_h6", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 0.25, "lw_span_days": 0.25, "evals_per_epoch": 4},
+ {"name": "l4_h6_dot_d64", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 0.25, "lw_span_days": 0.25, "evals_per_epoch": 4, "lw_dot": 8, "lw_dot_only": true, "dim": 64}
+]

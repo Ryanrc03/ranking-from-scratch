@@ -1,0 +1,7 @@
+[
+ {"name": "fin5_e0", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap"},
+ {"name": "fin5_e0_din_expo", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din"},
+ {"name": "fin5_e0_bst", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "target", "eval_batch": 16384},
+ {"name": "fin5_e0_early", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384},
+ {"name": "fin5_e0_enc_din", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "din", "eval_batch": 16384}
+]

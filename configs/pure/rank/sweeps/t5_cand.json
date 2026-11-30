@@ -1,0 +1,5 @@
+[
+ {"name": "t5_e0_cand50", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "neg_cand": 0.5},
+ {"name": "t5_e0_cand100", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "neg_cand": 1.0},
+ {"name": "t5_din_cand50", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din", "neg_cand": 0.5}
+]

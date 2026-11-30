@@ -1,0 +1,6 @@
+[
+ {"name": "l3_daily_span1", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "evals_per_epoch": 4, "lw_span_days": 1.0},
+ {"name": "l3_daily_span1_dot_d64", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "evals_per_epoch": 4, "lw_span_days": 1.0, "lw_dot": 8, "lw_dot_only": true, "dim": 64},
+ {"name": "l3_daily_span1_tt", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "evals_per_epoch": 4, "lw_span_days": 1.0},
+ {"name": "l3_daily_span3_tt", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "evals_per_epoch": 4, "lw_span_days": 3.0}
+]

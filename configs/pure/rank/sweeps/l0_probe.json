@@ -1,0 +1,8 @@
+[
+ {"name": "l0_set", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"]},
+ {"name": "l0_set_tt", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"]},
+ {"name": "l0_point", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_layers": 0},
+ {"name": "l0_nocross", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_cross": false},
+ {"name": "l0_nohist", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_hist": false},
+ {"name": "l0_point_tt", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_layers": 0}
+]

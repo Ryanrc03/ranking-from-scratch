@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>精排第三轮：Transformer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column (max 1080px); figures are panels that scroll sideways on phones; charts carry a table twin. */
+  :root {
+    --bg: #f6f7f4; --fg: #1d2426; --muted: #5d6a6e; --line: #c9d0cc; --panel: #ffffff; --accent: #b8541c;
+    --g-ctx: #0e7f84; --g-user: #4f55c4; --g-video: #b9731a; --g-task: #3d7a3a; --soft: #eef0ec;
+    --s1: #2a78d6; --s1-soft: #9ec5f4; --s2: #eb6834; --grid: #e1e0d9; --axis: #c3c2b7;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+      --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-task: #7cc078; --soft: #262d31;
+      --s1: #3987e5; --s1-soft: #1c5cab; --s2: #d95926; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+    --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-task: #7cc078; --soft: #262d31;
+    --s1: #3987e5; --s1-soft: #1c5cab; --s2: #d95926; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-block: 36px 64px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 0; padding-top: 8px; border-top: 2px solid var(--fg); text-wrap: balance; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 0; max-width: 46em; }
+  .lede { color: var(--muted); }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: .9em; background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+  .sec { display: flex; flex-direction: column; gap: 14px; }
+  .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .findings > div { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .findings b { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+  .findings span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  figure .scroll { overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; }
+  figure .scroll svg.wide { min-width: 760px; }
+  figcaption { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 60em; }
+  figcaption b { color: var(--fg); font-weight: 500; }
+  .dg text { font-family: var(--font-body); font-size: 12.5px; fill: currentColor; }
+  .dg .mono { font-family: var(--font-mono); font-size: 11.5px; }
+  .dg .mut { fill: var(--muted); }
+  .dg .box { fill: var(--panel); stroke: currentColor; stroke-width: 1; }
+  .dg .alt { fill: var(--soft); stroke: var(--line); stroke-width: 1; }
+  .dg .hot { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+  .dg .ln { stroke: currentColor; stroke-width: 1.2; fill: none; }
+  .dg .acc { fill: var(--accent); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  .head .sub { color: var(--muted); font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctl button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  .ctl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+  .ctl button:focus-visible, .chart [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .chart { position: relative; }
+  .chart text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+  .chart .lab { fill: var(--fg); }
+  .chart .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11.5px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 4px; max-width: 260px; z-index: 2; }
+  .tip b { font-family: var(--font-mono); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 500; }
+  .tablewrap { overflow-x: auto; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .foot { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="sec">
+    <div class="eyebrow">KUAIRAND-PURE · 精排第三轮 · 2026-11-30</div>
+    <h1>精排里的 Transformer：有用的不是注意力，是让候选进入每个事件</h1>
+    <p class="lede">在 KuaiRand-Pure 的漏斗里，召回给出 200 个候选，精排重排它们。这一轮把精排的序列部分、交叉部分和整个主干依次换成 Transformer，又做了一个直接读入整份候选的 listwise 版本。定稿配置各 3 个种子，差值是配对用户 bootstrap 的 95% 区间。</p>
+    <div class="findings"><div><b>+0.0024</b><span>early fusion 相对 DIN 的随机曝光点击 GAUC（test，区间 +0.0017 到 +0.0032）。照搬 BST 是 −0.0010。</span></div><div><b>+0.0035</b><span>属于输入的部分：带反馈的曝光序列直接取平均、不看候选，就等于 DIN。</span></div><div><b>0.298</b><span>early fusion 加级联特征后，精排单独重排的 HR@10（test）。第一次追平召回原序的 0.300。</span></div><div><b>0.321</b><span>三路融合（召回序 + 点式 + listwise）的 HR@10。上一轮的两路融合是 0.315。</span></div></div>
+  </header>
+
+  <section class="sec">
+    <h2>这一轮试了哪四种结构</h2>
+    <p>点式精排给一次曝光打分。它的结构是 field 向量 → 序列部分 → 交叉 → 多任务。Transformer 可以替换其中两处，也可以把两处合成一个栈。第四种换的是样本：一次读入一个用户的整份召回候选。</p>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 372" role="img" aria-label="点式精排的三处 Transformer：序列部分、交叉部分、把两者合并的统一主干">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="16" y="24" class="mut">输入</text><text x="262" y="24" class="mut">序列部分：事件 + 候选 → 1 个 field 向量</text>
+        <text x="560" y="24" class="mut">交叉部分</text><text x="800" y="24" class="mut">输出</text>
+        <rect class="box" x="16" y="40" width="200" height="64" rx="4" style="stroke:var(--g-ctx);stroke-width:2"/>
+        <text x="28" y="64">最近 50 次曝光事件</text><text x="28" y="86" class="mono mut">id + 标签 + 间隔 + 反馈</text>
+        <rect class="box" x="16" y="120" width="200" height="50" rx="4" style="stroke:var(--g-video);stroke-width:2"/>
+        <text x="28" y="142">候选视频</text><text x="28" y="160" class="mono mut">id + 标签</text>
+        <rect class="box" x="16" y="200" width="200" height="64" rx="4" style="stroke:var(--g-user);stroke-width:2"/>
+        <text x="28" y="224">其余约 50 个 field</text><text x="28" y="246" class="mono mut">用户 / 视频属性、计数器</text>
+        <rect class="alt" x="262" y="40" width="250" height="30" rx="4"/><text x="274" y="60">均值池化（对照）</text>
+        <rect class="alt" x="262" y="78" width="250" height="30" rx="4"/><text x="274" y="98">DIN 目标注意力（上一轮）</text>
+        <rect class="hot" x="262" y="116" width="250" height="54" rx="4"/><text x="274" y="138">① 序列 Transformer</text><text x="274" y="158" class="mono mut">seq = tf · BST / early / 编码器 + DIN</text>
+        <rect class="alt" x="560" y="200" width="196" height="30" rx="4"/><text x="572" y="220">MLP / DCN（对照）</text>
+        <rect class="hot" x="560" y="238" width="196" height="54" rx="4"/><text x="572" y="260">② field 自注意力</text><text x="572" y="280" class="mono mut">cross = tf · AutoInt</text>
+        <rect class="box" x="800" y="150" width="144" height="92" rx="4" style="stroke:var(--g-task);stroke-width:2"/>
+        <text x="812" y="174">多任务底座 + 塔</text><text x="812" y="196" class="mono mut">点击 / 长观看 / 点赞</text><text x="812" y="216" class="mono mut">+ 曝光头 z_E</text>
+        <path class="ln" d="M216 72H254" marker-end="url(#ar)"/><path class="ln" d="M216 145H254" marker-end="url(#ar)"/>
+        <path class="ln" d="M512 143H536V232H552" marker-end="url(#ar)"/><text x="520" y="134" class="mono mut">1 个 field</text>
+        <path class="ln" d="M216 232H552" marker-end="url(#ar)"/>
+        <path class="ln" d="M756 246H778V196H792" marker-end="url(#ar)"/>
+        <rect x="250" y="312" width="518" height="44" rx="4" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="264" y="339">③ 统一主干：事件 token 与 field token 进同一个栈</text><text x="612" y="339" class="mono mut">cross = uni · OneTrans</text>
+        <path d="M387 170V312M658 292V312" stroke="var(--accent)" stroke-width="1.2" fill="none"/>
+      </svg>
+      </div>
+      <figcaption><b>图 1　点式精排里放 Transformer 的三个位置。</b>① 只换序列部分，输入与 DIN 完全相同；② 只换交叉部分，每个 field 一个 token；③ 把 50 个事件和全部 field 放进一个栈，序列建模和特征交叉在每一层同时发生。三者的训练样本、损失、打分公式都与上一轮相同。</figcaption>
+    </figure>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 300" role="img" aria-label="候选集 listwise Transformer：事件和候选在一个栈里，掩码规定谁能看谁">
+        <text x="16" y="24" class="mut">一条样本 = 一个用户在快照时刻的整份候选</text>
+        <g>
+          <rect x="16" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-ctx)" stroke-width="2"/><rect x="46" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-ctx)" stroke-width="2"/>
+          <rect x="76" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-ctx)" stroke-width="2"/><text x="112" y="62" class="mut">…</text>
+          <rect x="132" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-ctx)" stroke-width="2"/>
+          <text x="16" y="94" class="mono mut">50 个历史事件（新 → 旧）</text>
+          <rect x="196" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-video)" stroke-width="2"/><rect x="226" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-video)" stroke-width="2"/>
+          <rect x="256" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-video)" stroke-width="2"/><text x="292" y="62" class="mut">…</text>
+          <rect x="312" y="40" width="26" height="34" rx="3" fill="none" stroke="var(--g-video)" stroke-width="2"/>
+          <text x="196" y="94" class="mono mut">241 个召回候选（无位置编码）</text>
+        </g>
+        <text x="16" y="136" class="mut">掩码：行 = 发出注意力的 token，列 = 被看的 token</text>
+        <text x="130" y="164" text-anchor="middle" class="mono mut">事件</text><text x="262" y="164" text-anchor="middle" class="mono mut">候选</text>
+        <text x="56" y="204" text-anchor="end" class="mono mut">事件</text><text x="56" y="258" text-anchor="end" class="mono mut">候选</text>
+        <rect class="box" x="68" y="172" width="124" height="50" rx="3"/><path d="M68 172L192 222V172z" style="fill:var(--soft)"/><text x="78" y="212">只看更早的</text>
+        <rect class="alt" x="200" y="172" width="124" height="50" rx="3"/><text x="262" y="202" text-anchor="middle" class="mut">不可见</text>
+        <rect class="hot" x="68" y="230" width="124" height="50" rx="3"/><text x="130" y="252" text-anchor="middle">可见</text><text x="130" y="270" text-anchor="middle" class="mono mut">lw_hist</text>
+        <rect class="hot" x="200" y="230" width="124" height="50" rx="3"/><text x="262" y="252" text-anchor="middle">可见</text><text x="262" y="270" text-anchor="middle" class="mono mut">lw_cross</text>
+        <path class="ln" d="M352 57H420" marker-end="url(#ar2)"/>
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect class="box" x="428" y="40" width="200" height="34" rx="4"/><text x="440" y="62">2 层自注意力，64 维</text>
+        <path class="ln" d="M628 57H676" marker-end="url(#ar2)"/>
+        <rect class="box" x="684" y="40" width="260" height="34" rx="4" style="stroke:var(--g-task);stroke-width:2"/><text x="696" y="62">每个候选一个分数 → 列表内 softmax</text>
+        <text x="428" y="136" class="mut">训练列表怎么来（不泄漏）</text>
+        <rect class="alt" x="428" y="150" width="516" height="130" rx="4"/>
+        <text x="444" y="176">候选：切刀双塔（只用刀之前的事件训练）排出的前 241 个</text>
+        <text x="444" y="202">标签：刀之后 N 天内点击过的候选（N = 7 或 1）</text>
+        <text x="444" y="228">特征：冻结在刀的时刻，与漏斗打分时相同</text>
+        <text x="444" y="254">已看过的视频从列表里屏蔽</text>
+        <text x="444" y="272" class="mono mut">3 把刀：5.2 万条列表 · 每日快照：7.6–14.2 万条</text>
+      </svg>
+      </div>
+      <figcaption><b>图 2　④ 候选集上的 listwise Transformer。</b>事件一侧每个用户只算一次，所以给 200 个候选打分比点式的序列 Transformer 快一个量级。左下的两个高亮块可以分别关掉：关掉 <code>lw_cross</code> 就没有列表上下文，两个都关掉就是逐候选的 MLP 加列表损失。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>结果</h2>
+    <figure>
+      <div class="head"><div><h3>无偏尺子：随机曝光上的 GAUC，相对均值池化的差</h3><div class="sub" id="a-sub"></div></div>
+        <div class="ctl" role="group" aria-label="目标"><button id="a-click" aria-pressed="true">点击</button><button id="a-lv" aria-pressed="false">长观看</button><button id="a-tab" aria-pressed="false">表格</button></div></div>
+      <div class="chart" id="chart-a"></div><div class="tablewrap" id="table-a" hidden></div>
+      <figcaption><b>读法。</b>前两行不看候选：把输入从“点击的 id”换成“带反馈的曝光事件”就有 +0.0035，再加一层事件间的自注意力没有用。DIN 的目标注意力和 BST 落在同一个位置，候选在那里只决定各事件的权重。把候选拼进每个事件才往右走：关掉事件间注意力时多 0.0008，打开后再多 0.0016。最后两行换了基线（都相对带 cf + tt 级联特征的均值池化）：DIN 不叠加，early fusion 照样多 0.005。</figcaption>
+    </figure>
+    <figure>
+      <div class="head"><div><h3>漏斗：重排召回前 200 个候选</h3><div class="sub" id="b-sub"></div></div>
+        <div class="ctl" role="group" aria-label="指标"><button id="b-hr" aria-pressed="true">HR@10</button><button id="b-nd" aria-pressed="false">NDCG@10</button><button id="b-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--s1-soft)"></i>精排单独排序</span><span><i style="background:var(--s1)"></i>与召回序融合（精排权重 0.25）</span><span><i style="background:var(--fg);border-radius:0;width:2px;height:12px"></i>召回原序</span></div>
+      <div class="chart" id="chart-b"></div><div class="tablewrap" id="table-b" hidden></div>
+      <figcaption><b>读法。</b>浅色点是精排自己的顺序，深色点是它与召回序做倒数名次融合之后。点式模型融合后都落在同一个位置，只有 early fusion 加级联特征的那个单独就到了召回原序。listwise 模型有没有注意力都一样；给了召回名次它单独最强，融合后却最低，因为它与召回序太像。把点式和不带名次的 listwise 一起融合是 0.321，不在图里。</figcaption>
+    </figure>
+    <figure>
+      <div class="head"><div><h3>序列 Transformer 的候选 token 在看哪些历史事件</h3><div class="sub" id="c-sub"></div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="c-tab" aria-pressed="false">表格</button></div></div>
+      <div class="two"><div class="chart" id="chart-c1"></div><div class="chart" id="chart-c2"></div></div><div class="tablewrap" id="table-c" hidden></div>
+      <figcaption><b>读法。</b>左：注意力几乎只随事件的新旧变化，最近一次曝光拿到平均水平的两倍。右：点击过、没点过、长观看的事件拿到的一样多；与候选同标签的事件只多 16%。候选 token 读出来的是“用户最近的状态”，而不是“和我相似的历史”，所以不看候选的平均也能做到。</figcaption>
+    </figure>
+  </section>
+
+  <p class="foot">数据与口径见 docs/RANK3_TRANSFORMER.zh-CN.md。std 是标准曝光（有偏），rand 是随机曝光（无偏）；漏斗指标只有 std 一把尺子有足够的功效。运行目录 runs/*_pure_rank_fin5_* 与 fin6_*。</p>
+</div>
+
+<script>
+const DATA = {"gauc": {"sub": "test，3 个种子；点是配对差值，横线是 95% 区间；竖线是均值池化（最近 50 次点击的 id 取平均）", "rows": [{"name": "曝光事件直接平均，不看候选", "group": "无级联特征", "click": {"d": 0.00353870350192639, "lo": 0.0030355682079253976, "hi": 0.004096916780300888, "abs": 0.6318078878279313}, "lv": {"d": 0.003535305611874683, "lo": 0.0027408909270953126, "hi": 0.004330667086193761, "abs": 0.6689930422567408}}, {"name": "曝光事件自注意力后平均，不看候选", "group": "无级联特征", "click": {"d": 0.002763845753927866, "lo": 0.002256576139033805, "hi": 0.0032856473413364943, "abs": 0.6310330295438931}, "lv": {"d": 0.003931957125138606, "lo": 0.0032196384222300594, "hi": 0.004702507520813019, "abs": 0.6693896940159143}}, {"name": "DIN 目标注意力", "group": "无级联特征", "click": {"d": 0.003443768687593542, "lo": 0.0028508888472874626, "hi": 0.004145822750921113, "abs": 0.6317129528990302}, "lv": {"d": 0.00450271597634785, "lo": 0.0036929823454023413, "hi": 0.005361592971833053, "abs": 0.6699604530709716}}, {"name": "Transformer：候选入序列（BST）", "group": "无级联特征", "click": {"d": 0.002400230181720459, "lo": 0.0018422423854067302, "hi": 0.0029994197085708094, "abs": 0.6306694146931747}, "lv": {"d": 0.0027594255356464567, "lo": 0.001916138129795819, "hi": 0.003562556942478807, "abs": 0.6682171624597287}}, {"name": "Transformer 编码器 + DIN 池化", "group": "无级联特征", "click": {"d": 0.00532308242450622, "lo": 0.004649265451526698, "hi": 0.006079642418313563, "abs": 0.633592267310291}, "lv": {"d": 0.005215698029993161, "lo": 0.0042297892762392375, "hi": 0.006190813933196638, "abs": 0.6706734345219142}}, {"name": "Transformer：early fusion", "group": "无级联特征", "click": {"d": 0.005891870216699968, "lo": 0.005290002156418688, "hi": 0.006572960984415333, "abs": 0.634161054589586}, "lv": {"d": 0.0058972833145502015, "lo": 0.004922574091082259, "hi": 0.006896019413929918, "abs": 0.6713550198363495}}, {"name": "early fusion，关掉事件间注意力", "group": "无级联特征", "click": {"d": 0.004319605422707374, "lo": 0.0037765785918241934, "hi": 0.004926859009782775, "abs": 0.6325887898234496}, "lv": {"d": 0.004955113082219623, "lo": 0.004164711668357482, "hi": 0.005824442567908756, "abs": 0.6704128495390821}}, {"name": "DIN（基线带 cf + tt）", "group": "带 cf + tt 级联特征", "click": {"d": -0.0006482922743272167, "lo": -0.0012969920056822744, "hi": 1.1088393678986389e-05, "abs": 0.6285637141118615}, "lv": {"d": -0.0008498056966297672, "lo": -0.0018125054878812333, "hi": 8.961336007523571e-05, "abs": 0.6668737386870335}}, {"name": "early fusion（基线带 cf + tt）", "group": "带 cf + tt 级联特征", "click": {"d": 0.005211240129769228, "lo": 0.00457827236601111, "hi": 0.00582650394332837, "abs": 0.6344232462089642}, "lv": {"d": 0.005279516908268464, "lo": 0.004467989362306055, "hi": 0.006065643008849615, "abs": 0.6730030617266834}}]}, "funnel": {"sub": "test，std 点击；每个模型 3 个种子的平均", "rows": [{"name": "点式：均值池化", "seeds": 3, "hr": {"alone": 0.27602311968803406, "alone_sd": 0.005251820664852858, "fuse": 0.314790278673172, "fuse_sd": 0.0014265930512920022}, "nd": {"alone": 0.07062163949012756, "alone_sd": 0.0014782315120100975, "fuse": 0.08752646297216415, "fuse_sd": 0.0003857601841446012}}, {"name": "点式：DIN", "seeds": 3, "hr": {"alone": 0.2713533639907837, "alone_sd": 0.003152491059154272, "fuse": 0.3138733208179474, "fuse_sd": 0.0010063187219202518}, "nd": {"alone": 0.0694044902920723, "alone_sd": 0.001366697484627366, "fuse": 0.08722833544015884, "fuse_sd": 0.00012630813580472022}}, {"name": "点式：Transformer early fusion", "seeds": 3, "hr": {"alone": 0.2703684866428375, "alone_sd": 0.00405590096488595, "fuse": 0.31439974904060364, "fuse_sd": 0.00071602629031986}, "nd": {"alone": 0.06908606737852097, "alone_sd": 0.0012816500384360552, "fuse": 0.08745453506708145, "fuse_sd": 0.000126225218991749}}, {"name": "点式：early fusion + 级联特征", "seeds": 3, "hr": {"alone": 0.2976566553115845, "alone_sd": 0.0011526881717145443, "fuse": 0.31453558802604675, "fuse_sd": 0.0011363301891833544}, "nd": {"alone": 0.07698572427034378, "alone_sd": 0.0010429593967273831, "fuse": 0.08655636757612228, "fuse_sd": 8.890793105820194e-05}}, {"name": "listwise：逐候选 MLP", "seeds": 3, "hr": {"alone": 0.21898454427719116, "alone_sd": 0.004088184796273708, "fuse": 0.3017829954624176, "fuse_sd": 0.0020253437105566263}, "nd": {"alone": 0.0552867166697979, "alone_sd": 0.0009947505313903093, "fuse": 0.08264858275651932, "fuse_sd": 0.0006534247077070177}}, {"name": "listwise：Transformer", "seeds": 3, "hr": {"alone": 0.2206486612558365, "alone_sd": 0.0060793678276240826, "fuse": 0.3026829659938812, "fuse_sd": 0.0009488058858551085}, "nd": {"alone": 0.0559515506029129, "alone_sd": 0.002088573994114995, "fuse": 0.08259131759405136, "fuse_sd": 0.00041885871905833483}}, {"name": "listwise：Transformer，1 天标签", "seeds": 3, "hr": {"alone": 0.24224825203418732, "alone_sd": 0.010471309535205364, "fuse": 0.3095092475414276, "fuse_sd": 0.0014654695987701416}, "nd": {"alone": 0.06433116644620895, "alone_sd": 0.0038993344642221928, "fuse": 0.08583151549100876, "fuse_sd": 0.0005499998806044459}}, {"name": "listwise：Transformer + 召回名次", "seeds": 3, "hr": {"alone": 0.26676854491233826, "alone_sd": 0.0021570289973169565, "fuse": 0.2988283336162567, "fuse_sd": 0.0004401962214615196}, "nd": {"alone": 0.06876157969236374, "alone_sd": 0.0006908871582709253, "fuse": 0.08227715641260147, "fuse_sd": 0.00021907470363657922}}, {"name": "listwise：1 天标签 + 召回名次", "seeds": 3, "hr": {"alone": 0.2913907468318939, "alone_sd": 0.0020909097511321306, "fuse": 0.30526402592658997, "fuse_sd": 0.00022908610117156059}, "nd": {"alone": 0.0768173411488533, "alone_sd": 0.0009333353955298662, "fuse": 0.08444544672966003, "fuse_sd": 0.0001664646260906011}}], "recall": {"hr": 0.2998981177806854, "nd": 0.08202149718999863}}, "attn": {"sub": "BST，种子 0；test 随机曝光的 887,469 行；候选留给自己的注意力 0.07", "rank": [2.0793907640737594, 1.7380245356531934, 1.4580209148692715, 1.3609543726539062, 1.1628629537385835, 1.2469587374894904, 1.2177406647485194, 1.2568276133770495, 1.1537710573662767, 0.9751035459347345, 1.1420719071463359, 1.1978118741114854, 0.9695577458594431, 0.914037307956732, 0.7422911993983707, 0.9637083414263385, 0.936903044749327, 0.9056744860769247, 0.9520613613260442, 0.9137735934903071, 0.905731184991961, 0.7695125497697082, 0.7290610712173012, 0.9688141203590152, 1.0386709932304732, 0.8258978663788579, 0.8959603746087682, 0.7842183047115946, 0.7329549460877461, 0.8132122935012532, 0.8224641214076592, 0.7365241271468316, 0.8418962602593654, 0.675068228733398, 0.7025304123487529, 0.8614715342039433, 0.7779456295074965, 0.7829665224095124, 0.879596400019987, 0.7684453363448687, 0.7105711937326901, 0.7581611097901748, 0.7450347565153047, 0.8427188157990103, 0.6344489837986558, 0.7430499634747338, 1.0067499213886757, 0.8670798352132338, 1.0629783676381148, 0.7606930137949443], "bars": [{"name": "未点击的事件", "v": 1.015332130128544, "n": 15738888}, {"name": "点击的事件", "v": 0.9621096831165994, "n": 4256225}, {"name": "长观看的事件", "v": 0.9931631422921545, "n": 11707274}, {"name": "与候选同标签", "v": 1.1603937635155983, "n": 2537171}, {"name": "与候选不同标签", "v": 0.9860468577726337, "n": 29165216}, {"name": "就是候选这个视频", "v": 1.884908639297147, "n": 347}]}};
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const fmt = (v, d = 4, sign = false) => (sign && v > 0 ? "+" : "") + v.toFixed(d);
+function tipFor(host) {
+  const t = document.createElement("div"); t.className = "tip"; t.hidden = true; host.appendChild(t);
+  return { show(lines, x, y) { t.replaceChildren(); lines.forEach(([b, s]) => { const r = document.createElement("div"); const bb = document.createElement("b"); bb.textContent = b; r.append(bb, " " + s); t.appendChild(r); });
+             t.hidden = false; const w = host.clientWidth; t.style.left = Math.max(0, Math.min(x + 12, w - t.offsetWidth - 4)) + "px"; t.style.top = Math.max(0, y - t.offsetHeight - 10) + "px"; },
+           hide() { t.hidden = true; } };
+}
+function hover(node, host, tip, lines) {
+  const at = ev => { const r = host.getBoundingClientRect(); const b = node.getBoundingClientRect(); tip.show(lines, (ev.clientX ?? b.left + b.width / 2) - r.left, (ev.clientY ?? b.top) - r.top); };
+  node.setAttribute("tabindex", "0"); node.addEventListener("pointermove", at); node.addEventListener("pointerleave", () => tip.hide());
+  node.addEventListener("focus", at); node.addEventListener("blur", () => tip.hide());
+}
+function table(host, head, rows) {
+  const t = document.createElement("table"); const tr = t.insertRow(); head.forEach(h => { const th = document.createElement("th"); th.textContent = h; tr.appendChild(th); });
+  rows.forEach(r => { const row = t.insertRow(); r.forEach(c => { row.insertCell().textContent = c; }); }); host.replaceChildren(t);
+}
+function press(ids, on) { ids.forEach(id => document.getElementById(id).setAttribute("aria-pressed", String(id === on))); }
+
+// A: paired difference to the mean-pooled baseline, dot with a 95% interval
+function drawA(key) {
+  const host = document.getElementById("chart-a"); host.replaceChildren();
+  const rows = DATA.gauc.rows, W = 760, L = 250, R = 96, rowH = 34, top = 26, H = top + rows.length * rowH + 30;
+  const lo = Math.min(-0.002, ...rows.map(r => r[key].lo)), hi = Math.max(0.002, ...rows.map(r => r[key].hi));
+  const pad = (hi - lo) * 0.08, x = v => L + (v - (lo - pad)) / (hi - lo + 2 * pad) * (W - L - R);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "各序列结构相对均值池化的 GAUC 差值与 95% 区间" });
+  const step = 0.002; for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) {
+    svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, 3, true))); }
+  svg.append(el("line", { class: "axis", x1: x(0), x2: x(0), y1: top - 10, y2: H - 26 }), el("text", { x: x(0), y: top - 14, "text-anchor": "middle" }, "均值池化"));
+  const tip = tipFor(host); let group = "";
+  rows.forEach((r, k) => { const y = top + k * rowH + rowH / 2, d = r[key];
+    if (r.group !== group) { group = r.group; }
+    const g = el("g");
+    g.append(el("text", { class: "lab", x: 0, y: y + 4 }, r.name), el("line", { x1: x(d.lo), x2: x(d.hi), y1: y, y2: y, stroke: "var(--s1)", "stroke-width": 2, "stroke-linecap": "round" }),
+      el("circle", { cx: x(d.d), cy: y, r: 5.5, fill: "var(--s1)", stroke: "var(--panel)", "stroke-width": 2 }), el("text", { class: "val", x: W - R + 10, y: y + 4 }, fmt(d.d, 4, true)),
+      el("rect", { x: L, y: y - rowH / 2, width: W - L, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, [[fmt(d.d, 4, true), `[${fmt(d.lo, 4, true)}, ${fmt(d.hi, 4, true)}]`], [fmt(d.abs, 4), r.name + "（" + r.group + "）"]]); svg.append(g); });
+  host.append(svg);
+  table(document.getElementById("table-a"), ["结构", "对照", "点击 GAUC", "Δ 点击 [95% 区间]", "长观看 GAUC", "Δ 长观看 [95% 区间]"],
+    rows.map(r => [r.name, r.group, fmt(r.click.abs), `${fmt(r.click.d, 4, true)} [${fmt(r.click.lo, 4, true)}, ${fmt(r.click.hi, 4, true)}]`, fmt(r.lv.abs), `${fmt(r.lv.d, 4, true)} [${fmt(r.lv.lo, 4, true)}, ${fmt(r.lv.hi, 4, true)}]`]));
+}
+// B: dumbbell, ranker alone -> fused with the retrieval order; the retrieval order is the reference line
+function drawB(key) {
+  const host = document.getElementById("chart-b"); host.replaceChildren();
+  const rows = DATA.funnel.rows, ref = DATA.funnel.recall[key], W = 760, L = 250, R = 70, rowH = 30, top = 30, H = top + rows.length * rowH + 30;
+  const all = rows.flatMap(r => [r[key].alone, r[key].fuse]).concat(ref), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.1;
+  const x = v => L + (v - (lo - pad)) / (hi - lo + 2 * pad) * (W - L - R), step = key === "hr" ? 0.02 : 0.005, dec = key === "hr" ? 2 : 3;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "各模型单独排序与融合后的漏斗指标，对照召回原序" });
+  for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, dec)));
+  svg.append(el("line", { x1: x(ref), x2: x(ref), y1: top - 10, y2: H - 26, stroke: "var(--fg)", "stroke-width": 2 }), el("text", { class: "lab", x: x(ref), y: top - 14, "text-anchor": "middle" }, "召回原序 " + fmt(ref, key === "hr" ? 3 : 4)));
+  const tip = tipFor(host);
+  rows.forEach((r, k) => { const y = top + k * rowH + rowH / 2, d = r[key], g = el("g");
+    g.append(el("text", { class: "lab", x: 0, y: y + 4 }, r.name), el("line", { x1: x(d.alone), x2: x(d.fuse), y1: y, y2: y, stroke: "var(--s1-soft)", "stroke-width": 2 }),
+      el("circle", { cx: x(d.alone), cy: y, r: 5.5, fill: "var(--s1-soft)", stroke: "var(--panel)", "stroke-width": 2 }), el("circle", { cx: x(d.fuse), cy: y, r: 5.5, fill: "var(--s1)", stroke: "var(--panel)", "stroke-width": 2 }),
+      el("text", { class: "val", x: x(Math.max(d.fuse, d.alone)) + 12, y: y + 4 }, fmt(d.fuse, key === "hr" ? 3 : 4)), el("rect", { x: L, y: y - rowH / 2, width: W - L, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, [[fmt(d.alone, 4), "单独排序 ± " + fmt(d.alone_sd, 4)], [fmt(d.fuse, 4), "融合后 ± " + fmt(d.fuse_sd, 4)], ["", r.name + "，" + r.seeds + " 个种子"]]); svg.append(g); });
+  host.append(svg);
+  table(document.getElementById("table-b"), ["模型", "种子", "HR@10 单独", "HR@10 融合", "NDCG@10 单独", "NDCG@10 融合"],
+    rows.map(r => [r.name, r.seeds, `${fmt(r.hr.alone)} ± ${fmt(r.hr.alone_sd)}`, `${fmt(r.hr.fuse)} ± ${fmt(r.hr.fuse_sd)}`, `${fmt(r.nd.alone)} ± ${fmt(r.nd.alone_sd)}`, `${fmt(r.nd.fuse)} ± ${fmt(r.nd.fuse_sd)}`])
+      .concat([["召回原序", "—", fmt(DATA.funnel.recall.hr), "—", fmt(DATA.funnel.recall.nd), "—"]]));
+}
+// C: attention of the candidate token, relative to a uniform spread over the row's events
+function drawC() {
+  const a = DATA.attn, host = document.getElementById("chart-c1"), W = 420, H = 262, L = 40, R = 16, T = 22, B = 48;
+  const ys = a.rank, hi = Math.max(1.2, ...ys) * 1.08, x = k => L + k / (ys.length - 1) * (W - L - R), y = v => T + (1 - v / hi) * (H - T - B);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "候选 token 的注意力随事件新旧的变化" });
+  for (let v = 0; v <= hi; v += 0.5) svg.append(el("line", { class: v === 1 ? "axis" : "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }), el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(1)));
+  svg.append(el("text", { x: W - R, y: T - 6, "text-anchor": "end" }, "1.0 = 平均分给每个事件"));
+  [1, 10, 20, 30, 40, 50].filter(k => k <= ys.length).forEach(k => svg.append(el("text", { x: x(k - 1), y: H - 28, "text-anchor": "middle" }, k)));
+  svg.append(el("text", { x: (L + W - R) / 2, y: H - 8, "text-anchor": "middle" }, "倒数第几次曝光"));
+  svg.append(el("polyline", { points: ys.map((v, k) => `${x(k)},${y(v)}`).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }),
+    el("circle", { cx: x(0), cy: y(ys[0]), r: 4.5, fill: "var(--s1)", stroke: "var(--panel)", "stroke-width": 2 }), el("text", { class: "val", x: x(0) + 9, y: y(ys[0]) + 4 }, ys[0].toFixed(2)));
+  const cross = el("line", { class: "axis", y1: T, y2: H - B, x1: 0, x2: 0, visibility: "hidden" }), tip = tipFor(host);
+  const hit = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" });
+  hit.addEventListener("pointermove", ev => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W; const k = Math.max(0, Math.min(ys.length - 1, Math.round((px - L) / (W - L - R) * (ys.length - 1))));
+    cross.setAttribute("x1", x(k)); cross.setAttribute("x2", x(k)); cross.setAttribute("visibility", "visible"); const h = host.getBoundingClientRect(); tip.show([[ys[k].toFixed(2), `倒数第 ${k + 1} 次曝光`]], ev.clientX - h.left, ev.clientY - h.top); });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); tip.hide(); });
+  svg.append(cross, hit); host.append(svg);
+  const host2 = document.getElementById("chart-c2"), bars = a.bars, W2 = 420, L2 = 150, rowH = 30, T2 = 22, H2 = T2 + bars.length * rowH + 30, hi2 = Math.max(...bars.map(b => b.v), 1.2) * 1.12, x2 = v => L2 + v / hi2 * (W2 - L2 - 50);
+  const svg2 = el("svg", { viewBox: `0 0 ${W2} ${H2}`, role: "img", "aria-label": "候选 token 的注意力按事件类型" }), tip2 = tipFor(host2);
+  svg2.append(el("line", { class: "axis", x1: x2(1), x2: x2(1), y1: T2 - 6, y2: H2 - 26 }), el("text", { x: x2(1), y: H2 - 8, "text-anchor": "middle" }, "1.0"), el("line", { class: "axis", x1: L2, x2: L2, y1: T2 - 6, y2: H2 - 26 }));
+  bars.forEach((b, k) => { const yy = T2 + k * rowH + rowH / 2, g = el("g"), w = Math.max(2, x2(b.v) - L2);
+    g.append(el("text", { class: "lab", x: 0, y: yy + 4 }, b.name), el("path", { d: `M${L2} ${yy - 7}h${w - 4}a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h${-(w - 4)}z`, fill: "var(--s1)" }), el("text", { class: "val", x: x2(b.v) + 6, y: yy + 4 }, b.v.toFixed(2)),
+      el("rect", { x: 0, y: yy - rowH / 2, width: W2, height: rowH, fill: "transparent" }));
+    hover(g, host2, tip2, [[b.v.toFixed(2), b.name], [b.n.toLocaleString(), "个事件"]]); svg2.append(g); });
+  host2.append(svg2);
+  table(document.getElementById("table-c"), ["事件", "相对注意力（1.0 = 均匀）", "事件数"], bars.map(b => [b.name, b.v.toFixed(3), b.n.toLocaleString()]).concat(ys.slice(0, 10).map((v, k) => [`倒数第 ${k + 1} 次曝光`, v.toFixed(3), "—"])));
+}
+function toggleTable(btn, chart, tab) { const b = document.getElementById(btn); b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
+  document.getElementById(tab).hidden = !on; chart.forEach(c => { document.getElementById(c).hidden = on; }); }); }
+document.getElementById("a-sub").textContent = DATA.gauc.sub; document.getElementById("b-sub").textContent = DATA.funnel.sub; document.getElementById("c-sub").textContent = DATA.attn.sub;
+drawA("click"); drawB("hr"); drawC();
+document.getElementById("a-click").addEventListener("click", () => { press(["a-click", "a-lv"], "a-click"); drawA("click"); });
+document.getElementById("a-lv").addEventListener("click", () => { press(["a-click", "a-lv"], "a-lv"); drawA("lv"); });
+document.getElementById("b-hr").addEventListener("click", () => { press(["b-hr", "b-nd"], "b-hr"); drawB("hr"); });
+document.getElementById("b-nd").addEventListener("click", () => { press(["b-hr", "b-nd"], "b-nd"); drawB("nd"); });
+toggleTable("a-tab", ["chart-a"], "table-a"); toggleTable("b-tab", ["chart-b"], "table-b"); toggleTable("c-tab", ["chart-c1", "chart-c2"], "table-c");
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[
+ {"name": "t4_din_rich", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb", "play", "etab"], "seq": "din"},
+ {"name": "t4_early_rich", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb", "play", "etab"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384},
+ {"name": "t4_early_play", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb", "play"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384},
+ {"name": "t4_early_etab", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb", "etab"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384}
+]

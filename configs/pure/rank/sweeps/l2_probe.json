@@ -1,0 +1,9 @@
+[
+ {"name": "l2_dot8", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_dot": 8},
+ {"name": "l2_dot8_only", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_dot": 8, "lw_dot_only": true},
+ {"name": "l2_dot8_only_d64", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_dot": 8, "lw_dot_only": true, "dim": 64},
+ {"name": "l2_daily", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0},
+ {"name": "l2_daily_tt", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0},
+ {"name": "l2_daily_dot8", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "lw_dot": 8},
+ {"name": "l2_daily_dot8_only_d64", "seeds": [0], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "lw_dot": 8, "lw_dot_only": true, "dim": 64}
+]

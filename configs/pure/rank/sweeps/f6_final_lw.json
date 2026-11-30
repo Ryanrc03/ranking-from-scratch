@@ -1,0 +1,8 @@
+[
+ {"name": "fin6_lw_point", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_layers": 0},
+ {"name": "fin6_lw_set", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"]},
+ {"name": "fin6_lw_set_tt", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"]},
+ {"name": "fin6_lw_set_ttcap", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_tt_cap": 18},
+ {"name": "fin6_lw_d1_set", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "lw_span_days": 1.0, "evals_per_epoch": 4},
+ {"name": "fin6_lw_d1_set_ttcap", "seeds": [0, 1, 2], "feats": ["user", "item", "iid", "ustat", "istat", "utag", "hist", "tt"], "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "lw_step_days": 1.0, "lw_span_days": 1.0, "evals_per_epoch": 4, "lw_tt_cap": 18}
+]

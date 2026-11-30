@@ -36,6 +36,16 @@ def rank_codes(scores: torch.Tensor) -> torch.Tensor:
     return (2.4 * torch.log2(rank.float() + 1.0)).long().clamp(max=N_RANK - 1).to(torch.uint8)
 
 
+def candidate_lists(codes, max_code: int) -> torch.Tensor:
+    """[U, I] rank codes -> [U, M] int16 item ids whose code is at most max_code: each user's first M items of that
+    snapshot (ranks are a permutation, so M is the same for every user; code 18 keeps the first 241)."""
+    keep = torch.as_tensor(np.asarray(codes)) <= max_code
+    m = int(keep[0].sum())
+    if not bool((keep.sum(1) == m).all()):
+        raise ValueError("rank codes are not a permutation code per user")
+    return keep.nonzero()[:, 1].view(keep.shape[0], m).to(torch.int16)
+
+
 @torch.no_grad()
 def score_matrix(score_fn, n_users: int, chunk: int = 2048, device: str = "cuda") -> torch.Tensor:
     """Rank codes [n_users, n_items] of score_fn(u) -> [c, n_items]."""

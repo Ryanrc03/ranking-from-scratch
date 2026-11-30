@@ -1,0 +1,11 @@
+[
+ {"name": "t0_repro_e0", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3,
+  "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap"},
+ {"name": "t0_repro_din_expo", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3,
+  "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap",
+  "seq": "din", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"]},
+ {"name": "t0_bst", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3,
+  "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap",
+  "seq": "tf", "tf_mode": "target", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"],
+  "eval_batch": 16384}
+]
