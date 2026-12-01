@@ -14,7 +14,8 @@
 - 模型输入可视化（数据流、84 维特征、时间窗）：[docs/figures/input_overview.html](docs/figures/input_overview.html)
 - LightGBM 原理讲解（论文风格，含真实树结构与样本轨迹）：[docs/figures/lightgbm_explained.html](docs/figures/lightgbm_explained.html)
 - 提升树训练实验台（可交互：逐轮长树、看 loss 下降、GBDT / XGBoost / LightGBM 对比）：[docs/figures/boosting_lab.html](docs/figures/boosting_lab.html)
-- KuaiRand-Pure 全漏斗（召回 → 精排）：方案 [docs/FUNNEL_PURE.zh-CN.md](docs/FUNNEL_PURE.zh-CN.md)；精排三轮的结果 [docs/RANK_RESULTS.zh-CN.md](docs/RANK_RESULTS.zh-CN.md)、[docs/RANK2_RESULTS.zh-CN.md](docs/RANK2_RESULTS.zh-CN.md)、**Transformer 结构 [docs/RANK3_TRANSFORMER.zh-CN.md](docs/RANK3_TRANSFORMER.zh-CN.md)**（结构示意与结果图：[docs/figures/rank3_transformer.html](docs/figures/rank3_transformer.html)）
+- KuaiRand-Pure 全漏斗（召回 → 精排）：方案 [docs/FUNNEL_PURE.zh-CN.md](docs/FUNNEL_PURE.zh-CN.md)；精排三轮的结果 [docs/RANK_RESULTS.zh-CN.md](docs/RANK_RESULTS.zh-CN.md)、[docs/RANK2_RESULTS.zh-CN.md](docs/RANK2_RESULTS.zh-CN.md)、**Transformer 结构 [docs/RANK3_TRANSFORMER.zh-CN.md](docs/RANK3_TRANSFORMER.zh-CN.md)**（结构示意与结果图：[docs/figures/rank3_transformer.html](docs/figures/rank3_transformer.html)）、**LHUC 门控与 RankMixer 主干 [docs/RANK4_LHUC_MIXER.zh-CN.md](docs/RANK4_LHUC_MIXER.zh-CN.md)**（图：[docs/figures/rank4_lhuc_mixer.html](docs/figures/rank4_lhuc_mixer.html)）
+- **公开基准对标（KuaiRand-Pure next-item，FuXi / HSTU 的协议；同一评测下高于公开最好结果）：[docs/BENCH_NEXTITEM.zh-CN.md](docs/BENCH_NEXTITEM.zh-CN.md)**（图：[docs/figures/bench_nextitem.html](docs/figures/bench_nextitem.html)）
 - 文献调研：[docs/reports/KuaiRand models survey.md](docs/reports/KuaiRand%20models%20survey.md)
 - 把三个交互页接入 RLearning 站点的交接 prompt：[docs/handoff/rlearning-integration-prompt.md](docs/handoff/rlearning-integration-prompt.md)
 - 数据：`data/raw/data/`（Kaggle 镜像 `annanet/kuairand-1000`，与官方 Zenodo 发布一致）

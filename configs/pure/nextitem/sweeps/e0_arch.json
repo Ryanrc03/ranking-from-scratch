@@ -1,0 +1,118 @@
+[
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_a_hist"
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_a_gap",
+  "qtime": [
+   "gap"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [],
+  "pos": "abs",
+  "hist_mask": true,
+  "name": "e0_a_rel",
+  "rel_pos": true,
+  "rel_time": true
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_a_h1",
+  "heads": 1
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_a_h4",
+  "heads": 4
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_a_periods",
+  "rope_periods": [
+   1.0,
+   3000000.0
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "name": "e0_b_drop01",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "dropout": 0.1
+ }
+]

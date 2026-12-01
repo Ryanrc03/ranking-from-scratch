@@ -1,0 +1,11 @@
+[
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b0_full",
+  "loss": "full"
+ }
+]

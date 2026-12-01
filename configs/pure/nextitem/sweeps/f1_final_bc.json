@@ -1,0 +1,57 @@
+[
+ {
+  "name": "f1_c",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "final_epochs": 94,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap",
+   "tab"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "events": [
+   "is_click",
+   "long_view",
+   "play",
+   "tab"
+  ]
+ },
+ {
+  "name": "f1_b",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "final_epochs": 54,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ]
+ }
+]

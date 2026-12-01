@@ -1,0 +1,102 @@
+[
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b1_rope_all",
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b1_rope",
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none"
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b1_rope_q",
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b1_rope_tb",
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "tbias": [
+   "day"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "b1_q_tb",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 8,
+  "name": "b1_recipe",
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05
+ }
+]

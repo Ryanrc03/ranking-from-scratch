@@ -11,11 +11,19 @@ codes, ids, the mean-pooled click history), so the same fields feed each interac
           tf       self-attention over the field tokens, n_cross layers (AutoInt); stacked or parallel like dcn
           uni      one transformer over the event sequence and the field tokens (a small OneTrans); its output, the
                    states of the field tokens, feeds the multi-task part
+          mix      a RankMixer-style token backbone (kurec.pure.rank.mixer.Mixer): x0 cut into mx_tokens chunks with
+                   their own projections, n_cross blocks of token mixing / attention and per-token / shared FFNs;
+                   stacked or parallel like dcn. With bottom = [] its output goes straight to the task towers
   mtl = shared (one bottom MLP), mmoe (experts + a softmax gate per task), ple (one CGC layer: task-specific + shared experts)
 
 expo_head adds one more logit, trained to tell exposure rows from sampled unexposed pairs. The feedback heads are then
 trained on exposure rows only, and p(feedback and exposed) = p(feedback | exposed) * p(exposed)^expo_alpha is the score
 for pairs the old system did not choose (random exposures, retrieval candidates), as in ESMM (Ma et al. 2018).
+
+lhuc puts LHUC-style gates g = 2 * sigmoid(MLP(context)) (kurec.models.rank.GateNU; g = 1 at the start) on the fields
+("input", EPNet), on every hidden layer of the bottom MLP / experts ("bottom", LHUC) and of the task towers ("tower",
+PPNet). The context is the embeddings of the lhuc_in groups: groups the model reads (or "all"), and "uid" / "iid", id
+embeddings that only the gates use.
 """
 from __future__ import annotations
 
@@ -23,8 +31,10 @@ import torch
 from torch import nn
 
 from kurec.models.deep import CrossLayer, FieldEmbedding, mlp
+from kurec.models.rank import GateNU, run_tower, tower_widths
 from kurec.pure.rank.data import LABELS, N_GAP, N_PLAY, N_STALE, N_TAB, STAT_GROUPS, RankData
-from kurec.pure.rank.transformer import FieldTransformer, SeqTransformer, Unified
+from kurec.pure.rank.mixer import Mixer
+from kurec.pure.rank.transformer import FieldTransformer, SeqTransformer, Unified, split_sizes
 
 GROUPS = ("user", "uid", "item", "iid", "tab", "ustat", "istat", "utag", "rt", "tab1", "ctx", "cf", "tt", "stale", "hist")
 DEFAULTS = dict(
@@ -48,9 +58,17 @@ DEFAULTS = dict(
     # cross = "tf" / "uni": width, heads, FFN multiple and dropout of the stack (n_cross layers); xf_tokens: one token
     # per field or per feature group (groups above xf_group_max fields are cut); uni_mask: causal or full
     xf_dim=32, xf_heads=2, xf_ff=2, xf_dropout=0.0, xf_tokens="field", xf_group_max=8, uni_mask="causal",
+    xf_ffn="shared",  # "token": every feature token of the tf / uni stack has its own feed-forward net
     lr=1e-3, wd=0.0, batch=4096, epochs=8, evals_per_epoch=2, patience=4, select_on="sel",
     warmup=0, clip=0.0, eval_batch=0,  # linear lr warm-up steps; gradient-norm clip; rows per scoring batch (0: default)
     train_frac=1.0,  # share of the train rows used for gradients (a fixed random subset per seed)
+    # LHUC-style gates: lhuc = where (any of input / bottom / tower), lhuc_in = what they read (feature groups of the
+    # model, "all", and the gate-only ids "uid" / "iid"), lhuc_sg = stop the gradient from the gates into shared embeddings
+    lhuc=[], lhuc_in=["uid"], lhuc_hidden=64, lhuc_sg=True,
+    # cross = "mix": tokens, width, mixing step (token | attn | none), feed-forward nets (token = one per token | shared),
+    # their width multiple, heads of the attn mixing, output (mean of the tokens | flat)
+    mx_tokens=8, mx_dim=64, mx_mix="token", mx_ffn="token", mx_ff=2, mx_heads=4, mx_pool="mean",
+    mx_tokenizer="chunk",  # "group": one token per feature group (groups above xf_group_max fields are cut) instead of mx_tokens chunks
 )
 
 
@@ -99,7 +117,9 @@ class TargetAttention(nn.Module):
 class MTL(nn.Module):
     """x -> one vector per task."""
 
-    def __init__(self, in_dim: int, n_tasks: int, kind: str, hidden, n_experts: int, n_specific: int, dropout: float):
+    def __init__(self, in_dim: int, n_tasks: int, kind: str, hidden, n_experts: int, n_specific: int, dropout: float,
+                 gate_dim: int = 0, gate_hidden: int = 64):
+        """gate_dim > 0: one LHUC gate per hidden layer of every expert, reading a context of that width."""
         super().__init__()
         if kind not in ("shared", "mmoe", "ple"):
             raise ValueError(f"unknown mtl {kind!r}")
@@ -111,13 +131,20 @@ class MTL(nn.Module):
         self.out_dim = built[0][1]
         if kind != "shared":
             self.gates = nn.ModuleList(nn.Linear(in_dim, self.n_shared + self.n_specific) for _ in range(n_tasks))
+        self.lhuc_gates = None
+        if gate_dim:
+            self.lhuc_gates = nn.ModuleList(nn.ModuleList(GateNU(gate_dim, w, gate_hidden) for w in tower_widths(e))
+                                            for e in self.experts)
 
     def _ids(self, task: int) -> list[int]:
         a = self.n_shared + task * self.n_specific
         return list(range(a, a + self.n_specific)) + list(range(self.n_shared))
 
-    def forward(self, x):
-        outs = [e(x) for e in self.experts]
+    def forward(self, x, ctx=None):
+        if self.lhuc_gates is None:
+            outs = [e(x) for e in self.experts]
+        else:
+            outs = [run_tower(e, x, g, ctx) for e, g in zip(self.experts, self.lhuc_gates)]
         if self.kind == "shared":
             return [outs[0]] * self.n_tasks
         mixed = []
@@ -167,8 +194,30 @@ class Ranker(nn.Module):
         self.group_sizes = [len(self.cards[g]) for g in self.cat_groups] + [1] * (("iid" in self.feats) + len(self.seq_parts))
         self.n_fields = sum(self.group_sizes)
         D = self.n_fields * d
+        self.lhuc, self.gate_fields, self.gate_ids, G = list(cfg["lhuc"]), [], nn.ModuleDict(), 0
+        if self.lhuc:
+            if set(self.lhuc) - {"input", "bottom", "tower"}:
+                raise ValueError(f"lhuc positions are input / bottom / tower, not {self.lhuc}")
+            names = self.cat_groups + ["iid"] * ("iid" in self.feats) + ["hist"] * len(self.seq_parts)
+            where, a = {"all": [slice(0, self.n_fields)]}, 0
+            for g, n in zip(names, self.group_sizes):  # the fields of every group the model reads
+                where.setdefault(g, []).append(slice(a, a + n))
+                a += n
+            for g in cfg["lhuc_in"]:
+                if g in ("uid", "iid") and g not in self.feats:  # an id embedding of the gates' own
+                    self.gate_ids[g] = nn.Embedding(data.n_users if g == "uid" else data.n_items, d)
+                    nn.init.normal_(self.gate_ids[g].weight, std=0.01)
+                elif g in where:
+                    self.gate_fields += where[g]
+                else:
+                    raise ValueError(f"lhuc_in {g!r} is neither a feature group of the model, 'all', 'uid' nor 'iid'")
+            G = d * (sum(sl.stop - sl.start for sl in self.gate_fields) + len(self.gate_ids))
+            if not G:
+                raise ValueError("lhuc_in is empty: the gates need a context")
+            if "input" in self.lhuc:
+                self.in_gate = GateNU(G, D, cfg["lhuc_hidden"])
         kind = cfg["cross"]
-        if kind not in ("none", "fm", "deepfm", "dcn", "dcnm", "tf", "uni"):
+        if kind not in ("none", "fm", "deepfm", "dcn", "dcnm", "tf", "uni", "mix"):
             raise ValueError(f"unknown cross {kind!r}")
         if kind == "uni" and ("hist" not in self.feats or cfg["uni_mask"] not in ("causal", "full") or cfg["seq_src"] == "tag"):
             raise ValueError("cross 'uni' reads the event sequence (the 'hist' group; not the candidate-dependent 'tag' "
@@ -190,13 +239,26 @@ class Ranker(nn.Module):
         C = D  # width of the cross part's output
         if kind in ("tf", "uni"):
             xf = (cfg["xf_dim"], cfg["n_cross"], cfg["xf_heads"], cfg["xf_ff"], cfg["xf_dropout"], cfg["xf_tokens"], cfg["xf_group_max"])
-            self.xf = FieldTransformer(self.group_sizes, d, *xf) if kind == "tf" else \
-                Unified(self.group_sizes, d, cfg["hist_len"], *xf, cfg["tf_pos"], cfg["uni_mask"] == "causal")
+            own = cfg["xf_ffn"] == "token"
+            self.xf = FieldTransformer(self.group_sizes, d, *xf, own) if kind == "tf" else \
+                Unified(self.group_sizes, d, cfg["hist_len"], *xf, cfg["tf_pos"], cfg["uni_mask"] == "causal", own)
             C = self.xf.out_dim
-        self.parallel = kind in ("dcn", "dcnm", "tf") and cfg["cross_mode"] == "parallel"
-        self.mtl = MTL(D if self.parallel else C, T, cfg["mtl"], cfg["bottom"], cfg["n_experts"], cfg["n_specific"], cfg["dropout"])
+        if kind == "mix":
+            if cfg["mx_tokenizer"] not in ("chunk", "group"):
+                raise ValueError(f"unknown mx_tokenizer {cfg['mx_tokenizer']!r}")
+            sizes = [n * d for n in split_sizes(self.group_sizes, cfg["xf_group_max"])] if cfg["mx_tokenizer"] == "group" else None
+            self.xf = Mixer(D, cfg["mx_tokens"], cfg["mx_dim"], cfg["n_cross"], cfg["mx_mix"], cfg["mx_ffn"], cfg["mx_ff"],
+                            cfg["mx_heads"], cfg["mx_pool"], sizes)
+            C = self.xf.out_dim
+        self.parallel = kind in ("dcn", "dcnm", "tf", "mix") and cfg["cross_mode"] == "parallel"
+        self.mtl = MTL(D if self.parallel else C, T, cfg["mtl"], cfg["bottom"], cfg["n_experts"], cfg["n_specific"], cfg["dropout"],
+                       G if "bottom" in self.lhuc else 0, cfg["lhuc_hidden"])
         towers = [mlp(self.mtl.out_dim + (C if self.parallel else 0), cfg["tower"], cfg["dropout"]) for _ in range(T)]
         self.towers = nn.ModuleList(t for t, _ in towers)
+        self.tower_gates = [None] * T
+        if "tower" in self.lhuc:  # PPNet: every task has its own gates
+            self.tower_gates = nn.ModuleList(nn.ModuleList(GateNU(G, w, cfg["lhuc_hidden"]) for w in tower_widths(t))
+                                             for t in self.towers)
         self.heads = nn.ModuleList(nn.Linear(towers[0][1], 1) for _ in range(T))
 
     def _codes(self, g: str, b: dict, data: RankData):
@@ -271,8 +333,31 @@ class Ranker(nn.Module):
         h, mask = self.sequence("din", b, data, None)
         return self.xf.states(self.fields(b, data) if e is None else e, h, mask)
 
+    def gate_ctx(self, e: torch.Tensor, b: dict) -> torch.Tensor:
+        """[B, G] context of the LHUC gates: the lhuc_in fields of e (detached under lhuc_sg) and the gate-only ids."""
+        e = e.detach() if self.cfg["lhuc_sg"] else e
+        parts = [e[:, sl].flatten(1) for sl in self.gate_fields]
+        parts += [emb(b["u"] if g == "uid" else b["i"]) for g, emb in self.gate_ids.items()]
+        return torch.cat(parts, dim=1)
+
+    @torch.no_grad()
+    def gate_values(self, b: dict, data: RankData) -> dict[str, torch.Tensor]:
+        """The LHUC gates of a batch, for analysis: "input" [B, n_fields * dim], "bottom/<expert>/<layer>" and
+        "tower/<task>/<layer>" [B, width of that hidden layer]. They only depend on the gate context."""
+        ctx = self.gate_ctx(self.fields(b, data), b)
+        out = {"input": self.in_gate(ctx)} if "input" in self.lhuc else {}
+        for name, stacks in (("bottom", self.mtl.lhuc_gates), ("tower", self.tower_gates if "tower" in self.lhuc else None)):
+            for k, gates in enumerate(stacks or []):
+                out.update({f"{name}/{k}/{j}": g(ctx) for j, g in enumerate(gates)})
+        return out
+
     def forward(self, b: dict, data: RankData) -> torch.Tensor:
         e = self.fields(b, data)
+        ctx = None
+        if self.lhuc:
+            ctx = self.gate_ctx(e, b)
+            if "input" in self.lhuc:
+                e = e * self.in_gate(ctx).view_as(e)
         kind = self.cfg["cross"]
         extra = 0.0
         if kind in ("fm", "deepfm"):
@@ -287,13 +372,13 @@ class Ranker(nn.Module):
             for layer in self.cross:
                 xl = layer(x0, xl)
             z, c = (x0, xl) if self.parallel else (xl, None)
-        elif kind == "tf":
-            xl = self.xf(e)
+        elif kind in ("tf", "mix"):
+            xl = self.xf(e if kind == "tf" else x0)
             z, c = (x0, xl) if self.parallel else (xl, None)
         elif kind == "uni":
             z = self.uni_states(b, data, e)[:, self.cfg["hist_len"]:].flatten(1)
         logits = []
-        for t, h in enumerate(self.mtl(z)):
+        for t, h in enumerate(self.mtl(z, ctx)):
             h = torch.cat([h, c], dim=1) if c is not None else h
-            logits.append(self.heads[t](self.towers[t](h)).squeeze(-1))
+            logits.append(self.heads[t](run_tower(self.towers[t], h, self.tower_gates[t], ctx)).squeeze(-1))
         return torch.stack(logits, dim=1) + extra + self.bias

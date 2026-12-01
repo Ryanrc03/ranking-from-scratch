@@ -1,0 +1,63 @@
+[
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap",
+   "tab"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "events": [
+   "is_click",
+   "long_view",
+   "play",
+   "tab"
+  ],
+  "hist_mask": true,
+  "name": "d0_c_hist"
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap",
+   "tab"
+  ],
+  "tbias": [
+   "day",
+   "tab"
+  ],
+  "events": [
+   "is_click",
+   "long_view",
+   "play",
+   "tab"
+  ],
+  "hist_mask": true,
+  "name": "d0_c_hist_tbtab"
+ }
+]

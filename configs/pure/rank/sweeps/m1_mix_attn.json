@@ -1,0 +1,4 @@
+[
+ {"name": "m0_attn_token", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_tokens": 8, "mx_dim": 128, "mx_mix": "attn", "eval_batch": 16384},
+ {"name": "m0_attn_shared", "seeds": [0], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_tokens": 8, "mx_dim": 128, "mx_mix": "attn", "mx_ffn": "shared", "eval_batch": 16384}
+]

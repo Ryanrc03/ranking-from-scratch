@@ -1,0 +1,7 @@
+[
+ {"name": "fin7_g_uid_bottom", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "lhuc": ["bottom"], "lhuc_in": ["uid"]},
+ {"name": "fin7_g_user_bottom", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "lhuc": ["bottom"], "lhuc_in": ["user", "ustat"]},
+ {"name": "fin7_g_ppnet", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "lhuc": ["tower"], "lhuc_in": ["all", "uid", "iid"]},
+ {"name": "fin7_uid_feat", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "feats": ["user", "uid", "item", "iid", "tab", "ustat", "istat", "utag", "hist"]},
+ {"name": "fin7_din_g_uid_bottom", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din", "lhuc": ["bottom"], "lhuc_in": ["uid"]}
+]

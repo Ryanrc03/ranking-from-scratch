@@ -1,0 +1,15 @@
+[
+ {
+  "name": "a1_recipe_bs1024",
+  "seeds": [
+   0
+  ],
+  "final_epochs": 100,
+  "batch": 1024,
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05
+ }
+]

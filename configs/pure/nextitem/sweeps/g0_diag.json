@@ -1,0 +1,37 @@
+[
+ {
+  "name": "g0_recipe_ddp8",
+  "seeds": [0],
+  "final_epochs": 100,
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98,
+  "accum": 8
+ },
+ {
+  "name": "g0_recipe_b98",
+  "seeds": [0],
+  "final_epochs": 100,
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98
+ },
+ {
+  "name": "g0_recipe_ddp4",
+  "seeds": [0],
+  "final_epochs": 100,
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98,
+  "accum": 4
+ }
+]

@@ -1,0 +1,272 @@
+[
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap",
+   "tab"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_ev_tab",
+  "events": [
+   "is_click",
+   "long_view",
+   "play",
+   "tab"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_d128",
+  "dim": 128,
+  "heads": 4
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_hist",
+  "hist_mask": true
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_wlast",
+  "w_last": 3.0
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_wday",
+  "w_day": 2.0
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_ev",
+  "events": [
+   "is_click",
+   "long_view",
+   "play",
+   "tab"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap",
+   "tab"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_qtab"
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_uid",
+  "uid": true
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_etime",
+  "etime": [
+   "day",
+   "hour"
+  ]
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_d128_l4",
+  "dim": 128,
+  "heads": 4,
+  "layers": 4
+ },
+ {
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "qtime": [
+   "day",
+   "hour",
+   "dow",
+   "gap"
+  ],
+  "tbias": [
+   "day"
+  ],
+  "name": "c0_drop03",
+  "dropout": 0.3
+ }
+]
