@@ -5,6 +5,7 @@
 - **模型结构总览图（论文 overview 风格，真实维度）：[docs/figures/model_architecture.pdf](docs/figures/model_architecture.pdf)**（[HTML 版](docs/figures/model_architecture.html)）
 - 模块研究（逐层替换的预期与结果）：[docs/MODULES.zh-CN.md](docs/MODULES.zh-CN.md)
 
+- **学习线（3 天，跟王树森推荐系统公开课手写多目标 → 特征交叉 → 行为序列，代码、运行、report 都在 `learn/`）：[learn/README.md](learn/README.md)**
 - 计划与评估协议：[docs/PLAN.zh-CN.md](docs/PLAN.zh-CN.md)
 - 数据分析：[docs/EDA.zh-CN.md](docs/EDA.zh-CN.md)；指标、环境与基线方案：[docs/BASELINE.zh-CN.md](docs/BASELINE.zh-CN.md)；实验记录：[docs/EXPERIMENT_LOG.md](docs/EXPERIMENT_LOG.md)
 - **总结（5 天的结果、三个主要发现、预期错了的地方、简历要点）：[docs/WRITEUP.zh-CN.md](docs/WRITEUP.zh-CN.md)**
