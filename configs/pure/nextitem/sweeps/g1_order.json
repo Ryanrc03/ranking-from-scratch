@@ -1,0 +1,13 @@
+[
+ {
+  "name": "g1_recipe",
+  "seeds": [0],
+  "final_epochs": 100,
+  "heads": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98
+ }
+]

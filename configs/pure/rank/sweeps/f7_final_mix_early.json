@@ -1,0 +1,3 @@
+[
+ {"name": "fin7_mx_flat_early", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_dim": 128, "mx_pool": "flat", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "tf", "tf_mode": "early", "eval_batch": 16384}
+]

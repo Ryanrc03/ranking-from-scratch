@@ -213,3 +213,17 @@ def grouped_auc_sorted(y, s, g):
         auc_g = (rank_sum - n_pos * (n_pos + 1) / 2.0) / (n_pos * (n - n_pos))
     auc_g[(n_pos == 0) | (n_pos == n)] = np.nan
     return auc_g, n, n_pos
+
+
+def rank_metrics(ranks, ks=(10, 50), cap: int | None = None) -> dict[str, np.ndarray]:
+    """Per-row hr@k, ndcg@k and mrr of a single relevant item at 1-based `ranks`. Ranks beyond `cap` count as cap + 1
+    (the HSTU code base only looks at the first 2500 results)."""
+    r = np.asarray(ranks, dtype=np.float64)
+    if cap is not None:
+        r = np.where(r > cap, cap + 1.0, r)
+    out = {}
+    for k in ks:
+        out[f"hr@{k}"] = (r <= k).astype(np.float64)
+        out[f"ndcg@{k}"] = np.where(r <= k, 1.0 / np.log2(r + 1.0), 0.0)
+    out["mrr"] = 1.0 / r
+    return out

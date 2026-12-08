@@ -1,0 +1,10 @@
+[
+ {
+  "name": "m2_a",
+  "seeds": [0, 1, 2],
+  "final_epochs": 95,
+  "rope": ["pos", "time"],
+  "pos": "none",
+  "hist_mask": true
+ }
+]

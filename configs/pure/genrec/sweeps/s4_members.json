@@ -1,0 +1,4 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "s4_pt30", "sid": "cfbp_2x256", "protos_tie": 30},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "s4_pt30_aux", "sid": "cfbp_2x256", "protos_tie": 30, "aux_id": 1.0, "hybrid": [50], "beam": [10, 20, 50], "save": true}
+]

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KuaiRand 生成式推荐</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column (max 1080px); figures are panels that scroll sideways on phones; every chart has a table twin. */
+  :root {
+    --bg: #f6f7f4; --fg: #1d2426; --muted: #5d6a6e; --line: #c9d0cc; --panel: #ffffff; --accent: #b8541c; --soft: #eef0ec;
+    --c-text: #2a78d6; --c-cf: #eb6834; --c-rand: #4f55c4; --c-leaf: #3d7a3a; --c-pub: #5d6a6e; --grid: #e1e0d9; --axis: #c3c2b7;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a; --soft: #262d31;
+      --c-text: #3987e5; --c-cf: #d95926; --c-rand: #8f94ea; --c-leaf: #4a9a48; --c-pub: #9aa6aa; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a; --soft: #262d31;
+    --c-text: #3987e5; --c-cf: #d95926; --c-rand: #8f94ea; --c-leaf: #4a9a48; --c-pub: #9aa6aa; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-block: 36px 64px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 0; padding-top: 8px; border-top: 2px solid var(--fg); text-wrap: balance; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 0; max-width: 46em; }
+  .lede { color: var(--muted); }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: .9em; background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+  .sec { display: flex; flex-direction: column; gap: 14px; }
+  .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .findings > div { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .findings b { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+  .findings span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  figure .scroll { overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; }
+  figure .scroll svg.wide { min-width: 760px; }
+  figcaption { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 60em; }
+  figcaption b { color: var(--fg); font-weight: 500; }
+  .dg text { font-family: var(--font-body); font-size: 12.5px; fill: currentColor; }
+  .dg .mono { font-family: var(--font-mono); font-size: 11.5px; }
+  .dg .mut { fill: var(--muted); }
+  .dg .box { fill: var(--panel); stroke: currentColor; stroke-width: 1; }
+  .dg .alt { fill: var(--soft); stroke: var(--line); stroke-width: 1; }
+  .dg .hot { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+  .dg .ln { stroke: currentColor; stroke-width: 1.2; fill: none; }
+  .dg .acc { fill: var(--accent); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  .head .sub { color: var(--muted); font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctl button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  .ctl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+  .ctl button:focus-visible, .chart [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .chart { position: relative; }
+  .chart text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+  .chart .lab { fill: var(--fg); }
+  .chart .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11.5px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 4px; max-width: 260px; z-index: 2; }
+  .tip b { font-family: var(--font-mono); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 500; }
+  td.l, th.l { text-align: left; white-space: normal; }
+  .tablewrap { overflow-x: auto; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .three > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .foot { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="sec">
+    <div class="eyebrow">KUAIRAND-PURE · 生成式推荐 · 2026-12-02</div>
+    <h1>语义 ID 值多少，取决于用哪把尺子量</h1>
+    <p class="lede">按 TIGER 和 MiniOneRec 的路线在 KuaiRand-Pure 上走了一遍：把每个短视频编码成 3 个码（语义 ID），让模型逐个码地生成下一个视频，再把同一套码接到 Qwen2.5-0.5B 上微调。每一步都配了对照（随机码、同骨架的 ID 模型、精确打分、同输入的小模型），并且用两把尺子量：公开的 next-item 基准，和随机曝光上的无偏指标。</p>
+    <div class="findings"><div><b>−24% 到 −33%</b><span>公开基准上，逐级生成语义 ID 的模型比同骨架的 ID 模型低这么多（test NDCG@10，64 维，3 个种子）。加宽到 128 维后差距缩到两成左右；同样加宽的 ID 模型基本不变</span></div><div><b>+0.0066 / +0.0114</b><span>把文本 SID 加进 ID 模型的输入：随机曝光上 rand GAUC 的增益，和冷门视频之间的增益。3 个种子全部为正，换成随机码没有</span></div><div><b>+0.001 对 +0.027</b><span>文本 SID 比随机码好多少：曝光基准上的 NDCG@10，和随机曝光上的 rand GAUC。同一件事，两把尺子的答案差一个量级</span></div><div><b>0.0607 对 0.0712</b><span>Qwen2.5-0.5B + LoRA 对 128 维的小模型（valid NDCG@10）。输入相同时 Qwen 最好，但小模型多了时间编码和更长的历史</span></div></div>
+  </header>
+
+  <section class="sec">
+    <h2>从视频文本到语义 ID，再到逐级生成</h2>
+    <p>语义 ID（SID）把每个视频编码成 3 个 0–255 的码。相近的视频共享前面的码，所以模型不用给 7,550 个视频各记一个向量，只要学 3 × 256 个码向量；输出也不再是"7,550 选 1"，而是连续做三次"256 选 1"。</p>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 372" role="img" aria-label="流程：视频的类目、标题和封面文字经 Qwen3-Embedding 得到 1024 维向量，PCA 降到 64 维，残差 k-means 量化成 3 个码；用户历史的码序列进入因果 Transformer，输出状态逐级生成下一个视频的 3 个码，每一级只在前缀树的合法子节点上归一化">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="0" y="16" style="font-weight:500">① 建码表（每个视频一次）</text>
+        <rect class="alt" x="0" y="28" width="208" height="74" rx="4"/><text x="12" y="48" class="mut">视频文本</text><text x="12" y="68">类目：美食/美食教程</text><text x="12" y="88">标题：家常油饼的详细做法…</text>
+        <path class="ln" d="M208 65H238" marker-end="url(#ar)"/>
+        <rect class="box" x="240" y="40" width="150" height="50" rx="4"/><text x="315" y="61" text-anchor="middle">Qwen3-Embedding</text><text x="315" y="79" text-anchor="middle" class="mono mut">1024 维</text>
+        <path class="ln" d="M390 65H420" marker-end="url(#ar)"/>
+        <rect class="box" x="422" y="40" width="96" height="50" rx="4"/><text x="470" y="61" text-anchor="middle">PCA</text><text x="470" y="79" text-anchor="middle" class="mono mut">64 维</text>
+        <path class="ln" d="M518 65H548" marker-end="url(#ar)"/>
+        <rect class="hot" x="550" y="34" width="196" height="62" rx="4"/><text x="648" y="56" text-anchor="middle">残差 k-means</text><text x="648" y="74" text-anchor="middle" class="mono mut">3 级 × 256 个码</text><text x="648" y="90" text-anchor="middle" class="mut" style="font-size:11.5px">每级量化上一级的残差</text>
+        <path class="ln" d="M746 65H776" marker-end="url(#ar)"/>
+        <rect class="alt" x="778" y="40" width="182" height="50" rx="4"/><text x="869" y="61" text-anchor="middle" class="mut">这个视频的 SID</text><text x="869" y="80" text-anchor="middle" class="mono" style="font-size:13px">( 68, 23, 241 )</text>
+        <text x="0" y="146" style="font-weight:500">② 生成下一个视频（每个请求一次）</text>
+        <rect class="alt" x="0" y="158" width="208" height="92" rx="4"/><text x="12" y="178" class="mut">用户历史：每个视频 3 个码</text><text x="12" y="200" class="mono">(129,224,71) (161,110,185)</text><text x="12" y="220" class="mono">(68,49,46) (214,91,65) …</text><text x="12" y="240" class="mut" style="font-size:11.5px">输入向量 = 3 个码向量之和</text>
+        <path class="ln" d="M208 204H238" marker-end="url(#ar)"/>
+        <rect class="box" x="240" y="172" width="150" height="64" rx="4"/><text x="315" y="196" text-anchor="middle">因果 Transformer</text><text x="315" y="214" text-anchor="middle" class="mut" style="font-size:11.5px">2 层 64 维的小模型，</text><text x="315" y="229" text-anchor="middle" class="mut" style="font-size:11.5px">或 Qwen2.5-0.5B + LoRA</text>
+        <path class="ln" d="M390 204H420" marker-end="url(#ar)"/>
+        <rect class="hot" x="422" y="158" width="324" height="92" rx="4"/><text x="434" y="178">逐级生成头</text>
+        <rect class="alt" x="434" y="188" width="92" height="50" rx="3"/><text x="480" y="208" text-anchor="middle">第 1 级</text><text x="480" y="226" text-anchor="middle" class="mono mut">256 选 1</text>
+        <path class="ln" d="M526 213H540" marker-end="url(#ar)"/>
+        <rect class="alt" x="542" y="188" width="92" height="50" rx="3"/><text x="588" y="208" text-anchor="middle">第 2 级</text><text x="588" y="226" text-anchor="middle" class="mono mut">合法子节点</text>
+        <path class="ln" d="M634 213H648" marker-end="url(#ar)"/>
+        <rect class="alt" x="650" y="188" width="86" height="50" rx="3"/><text x="693" y="208" text-anchor="middle">第 3 级</text><text x="693" y="226" text-anchor="middle" class="mono mut">合法子节点</text>
+        <path class="ln" d="M746 204H776" marker-end="url(#ar)"/>
+        <rect class="alt" x="778" y="172" width="182" height="64" rx="4"/><text x="869" y="196" text-anchor="middle">下一个视频</text><text x="869" y="216" text-anchor="middle" class="mut" style="font-size:11.5px">beam search，或对全部</text><text x="869" y="231" text-anchor="middle" class="mut" style="font-size:11.5px">视频精确打分</text>
+        <text x="0" y="290" style="font-weight:500">前缀树：只有真实视频的码才合法</text>
+        <rect class="box" x="0" y="302" width="110" height="44" rx="4"/><text x="55" y="321" text-anchor="middle">根</text><text x="55" y="338" text-anchor="middle" class="mono mut">1</text>
+        <path class="ln" d="M110 324H150" marker-end="url(#ar)"/>
+        <rect class="box" x="152" y="302" width="150" height="44" rx="4"/><text x="227" y="321" text-anchor="middle">第 1 级码</text><text x="227" y="338" text-anchor="middle" class="mono mut">256 个节点</text>
+        <path class="ln" d="M302 324H342" marker-end="url(#ar)"/>
+        <rect class="box" x="344" y="302" width="170" height="44" rx="4"/><text x="429" y="321" text-anchor="middle">两级前缀</text><text x="429" y="338" text-anchor="middle" class="mono mut">6,273 个节点</text>
+        <path class="ln" d="M514 324H554" marker-end="url(#ar)"/>
+        <rect class="box" x="556" y="302" width="150" height="44" rx="4"/><text x="631" y="321" text-anchor="middle">视频</text><text x="631" y="338" text-anchor="middle" class="mono mut">7,550 个叶子</text>
+        <text x="722" y="318" class="mut" style="font-size:12px">85% 的两级前缀下只有 1 个视频：</text><text x="722" y="336" class="mut" style="font-size:12px">这些视频没有任何自己独有的参数</text>
+      </svg>
+      </div>
+      <figcaption><b>读法。</b>上排只做一次：视频文本变成向量，再量化成 3 个码（文本 SID）。把向量换成协同过滤的物品向量就是协同 SID，换成随机数就是随机码对照。下排是模型：历史里的每个视频用它的 3 个码表示，Transformer 的输出状态先选第 1 级码，再在这个码下面的合法第 2 级码里选，依此类推。每一级只在合法子节点上归一化，所以三级概率的乘积是 7,550 个视频上的一个概率分布，既可以 beam search，也可以把每个视频的概率精确算出来，两者能互相核对。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>尺子一：公开基准（复现下一条曝光）</h2>
+    <p>每个用户最后一条曝光的是哪个视频，在全部 7,550 个视频上排序。骨架固定为基准里的 2 层因果 Transformer，只换视频在输入端和输出端的表示。</p>
+    <figure>
+      <div class="head"><div><h3>同一骨架，换输入和输出的表示</h3><div class="sub">test（每个用户的最后一条曝光），全量 7,550 个视频排序；点是 3 个种子的均值，横线是种子的最小到最大</div></div>
+        <div class="ctl" role="group" aria-label="指标"><button id="a-ndcg@10" aria-pressed="true">NDCG@10</button><button id="a-hr@10" aria-pressed="false">HR@10</button><button id="a-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--fg)"></i>ID 模型</span><span><i style="background:var(--c-cf)"></i>协同 SID</span><span><i style="background:var(--c-text)"></i>文本 SID</span><span><i style="background:var(--c-rand)"></i>随机码</span><span><i style="background:var(--c-pub)"></i>参照</span></div>
+      <div class="chart" id="chart-a"></div><div class="tablewrap" id="table-a" hidden></div>
+      <figcaption><b>读法。</b>输出从对全部视频做一次 softmax 换成逐级生成 3 个码，64 维下 NDCG@10 低 24–33%。三种码里只有协同 SID 显著好于随机码（+0.0070）；文本 SID 对随机码是 +0.0013，区间含 0。加宽到 128 维，文本 SID 涨 0.0087、协同 SID 涨 0.0044，与 ID 模型的差距缩到两成左右，两种码之间只剩 0.0015；同样加宽的 ID 模型在 valid 上没有变化，所以图里只画了 64 维的那一个。竖线是公开最好值（FuXi-γ-Large）：这个基准上朴素的 SASRec 式基线已经比它高 15%，所以要比的是同一套代码里的 ID 模型。</figcaption>
+    </figure>
+    <figure>
+      <div class="head"><div><h3>损失落在中等热度的视频上</h3><div class="sub">valid（每个用户的倒数第二条曝光），HR@10，按目标视频在训练行里出现的次数分组；种子 0</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="b-tab" aria-pressed="false">表格</button></div></div>
+      <div class="chart" id="chart-b"></div><div class="tablewrap" id="table-b" hidden></div>
+      <figcaption><b>读法。</b>最热门的一档（目标在训练行里出现 500 次以上，占 52% 的用户）各模型差得不多：四个逐级生成的模型都在 0.204–0.211，比 ID 模型的 0.237 低一成多，这是逐级分解本身的代价。差距主要在中间：100–499 次一档，三个共享码的模型只有 0.027–0.058，ID 模型是 0.106；改成两级、给每个视频自己的叶子向量（绿色），就回到 0.097。码的来源之间的差别也只出现在这一档。</figcaption>
+    </figure>
+    <figure>
+      <div class="head"><div><h3>beam search 要多宽才不丢结果</h3><div class="sub">valid；精确打分把目标排进前 10 的用户里，beam search 的结果中还有目标的比例</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="c-tab" aria-pressed="false">表格</button></div></div>
+      <div class="chart" id="chart-c"></div><div class="tablewrap" id="table-c" hidden></div>
+      <figcaption><b>读法。</b>要取 top-10，beam 宽度 10 会丢掉三到四成本来能命中的用户，因为目标所在的第 1 级码没进前 10 就再也找不回来。宽度到 50 才与精确打分等价。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>尺子二：随机曝光（无偏地量兴趣判断）</h2>
+    <p>基准量的是能不能复现曝光策略的下一步。漏斗的召回协议另有一套随机曝光的标注：平台把视频均匀随机地插给用户，点没点不受推荐策略影响，所以它量的是模型对兴趣的判断。把同样的模型按漏斗协议训练（4/08–4/21 的点击序列），在 4/29 的快照上给全部 7,583 个视频打分。</p>
+    <figure>
+      <div class="head"><div><h3>同样五个模型，三个指标</h3><div class="sub">漏斗的 test 快照（4/29）；点是 3 个种子的均值，横线是种子的最小到最大；轮数在 valid 快照上选</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="d-tab" aria-pressed="false">表格</button></div></div>
+      <div id="chart-d-wrap" class="three">
+        <div><h3>rand GAUC</h3><div class="sub" style="color:var(--muted);font-size:12.5px">随机曝光上，用户内点了的排在没点的前面的概率</div><div class="chart" id="chart-d1"></div></div>
+        <div><h3>冷门视频之间的 rand GAUC</h3><div class="sub" style="color:var(--muted);font-size:12.5px">只看训练期点击不足 20 次的视频</div><div class="chart" id="chart-d2"></div></div>
+        <div><h3>std Recall@100</h3><div class="sub" style="color:var(--muted);font-size:12.5px">标准曝光上的点击，被 top-100 召回的比例</div><div class="chart" id="chart-d3"></div></div>
+      </div>
+      <div class="tablewrap" id="table-d" hidden></div>
+      <figcaption><b>读法。</b>把文本 SID 加进输入、输出仍是全量 softmax：rand GAUC +0.0066，冷门视频之间 +0.0114，三个种子全部为正，std Recall@100 不掉。加随机码没有这个增益，所以起作用的是码的语义，不是多出来的参数。纯生成式（文本 SID 进、逐级生成）在 rand GAUC 上只比 ID 模型低 0.002，随机码低 0.029；但它的 std Recall@100 低 11%。同一个模型，在曝光尺子上差一截，在无偏尺子上几乎追平。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>LLM：Qwen2.5-0.5B 接上同一套码</h2>
+    <p>MiniOneRec 的布局：历史摊平成码 token 序列（每个视频 3 个 token，最近 50 个视频），交给 Qwen2.5-0.5B-Instruct。全部线性层加 LoRA，码 token 用单独的一张 embedding 表，可训练参数 35.9M。</p>
+    <figure>
+      <div class="head"><div><h3>小模型与 LLM，同一套文本 SID</h3><div class="sub">valid 与 test（不重训：验证阶段的模型直接评最后一条）；种子 0。Qwen 和摊平序列的对照用宽度 50 的 beam search，小模型是精确打分（两者相差不到 0.0002）</div></div></div>
+      <div class="tablewrap" id="table-e"></div>
+      <figcaption><b>读法。</b>输入相同（最近 50 个视频，没有时间）时 Qwen 最好：比物品级的小模型高 0.0064，比同样摊平序列上从零训练的 Transformer 高 0.0086，后者几轮就过拟合。但小模型用上时间差和 200 条历史就追平，再加宽到 128 维就超过（+0.0105）。对齐任务（文本和码互相翻译）学会了，推荐指标却低了 0.0034。Qwen 全量评一次要 6 分钟，小模型 1 秒。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>码长什么样</h2>
+    <figure>
+      <div class="tablewrap"><table>
+        <tr><th class="l">第 1 级码（文本 SID）</th><th>视频数</th><th class="l">最多的类目</th><th class="l">标题举例</th></tr>
+        <tr><td class="mono">161</td><td>43</td><td class="l">健身/燃脂训练 13，健身/健身训练 8，健康/看病治病 6</td><td class="l">"这套高强度暴汗瘦腿燃脂操…"；"想要快速减肥，你就要选择适合你的运动…"</td></tr>
+        <tr><td class="mono">129</td><td>45</td><td class="l">影视综/电视剧 29，人文/历史 12</td><td class="l">"爽剧鼻祖——康熙扮猪吃老虎记"；"赌神龙四，打败赌坛皇帝董其善…"</td></tr>
+        <tr><td class="mono">68</td><td>19</td><td class="l">美食/美食教程 15</td><td class="l">"家庭油饼"；"干锅土豆片"；"家常油饼的详细做法…"</td></tr>
+        <tr><td class="mono">214</td><td>14</td><td class="l">影视综/电视剧 11</td><td class="l">三条都是《泰版流星花园》的剪辑，其中两条前两级码也相同（214, 91）</td></tr>
+        <tr><td class="mono">(130, 51)</td><td>8</td><td class="l">游戏/MOBA 8</td><td class="l">两级前缀：8 个视频全部来自同一位王者荣耀主播</td></tr>
+      </table></div>
+      <figcaption><b>读法。</b>第 1 级码基本是一个内容类别（把每个码下的视频都猜成该码里最多的一级类目，能猜对 79%；随机码是 18%，协同 SID 是 41%）。到第 2 级，前缀已经细到同一部剧、同一个主播。</figcaption>
+    </figure>
+  </section>
+
+  <p class="foot">数据：KuaiRand-Pure，25,634 个用户、7,550 个视频、1,432,897 行标准曝光；文本来自官方补充数据（标题、封面文字、类目）。基准图是 test、3 个种子；分桶图、beam 图和 LLM 表是 valid 或不重训的 test、种子 0；尺子二是漏斗的 test 快照、3 个种子。完整的表、区间和没做的事见 docs/GENREC.zh-CN.md。</p>
+</div>
+<script>
+const DATA = {"buckets": {"names": ["1–19", "20–99", "100–499", "500+"], "users": [361, 2745, 9230, 13298], "series": [{"name": "ID 模型", "kind": "id", "hr@10": [0.008310249307479225, 0.038615664845173044, 0.10595882990249188, 0.23710332380809143], "all": 0.16540532105796987}, {"name": "ID 进，两级簇 + 物品叶子", "kind": "leaf", "hr@10": [0.008310249307479225, 0.02695810564663024, 0.09664138678223186, 0.20401564144984208], "all": 0.1436373566357182}, {"name": "协同 SID，逐级生成", "kind": "cf", "hr@10": [0.0, 0.007650273224043716, 0.05796316359696641, 0.21123477214618738], "all": 0.1312709682452992}, {"name": "文本 SID，逐级生成", "kind": "text", "hr@10": [0.0, 0.001092896174863388, 0.035644637053087756, 0.2035644457813205], "all": 0.11855348365452134}, {"name": "随机码，逐级生成", "kind": "rand", "hr@10": [0.0, 0.0, 0.0266522210184182, 0.20416604000601593], "all": 0.11551064991807755}]}, "bench": [{"name": "ID 模型（A 档），64 维", "kind": "id", "seeds": 3, "ndcg@10": 0.0778291815081568, "ndcg@10_lo": 0.07772355115053915, "ndcg@10_hi": 0.07795954904328839, "hr@10": 0.149684013419677, "hr@10_lo": 0.14952797066396192, "hr@10_hi": 0.14995708824217835}, {"name": "SASRec 式基线（公开配方）", "kind": "base", "seeds": 3, "ndcg@10": 0.06593599197869522, "ndcg@10_lo": 0.0656176875824449, "ndcg@10_hi": 0.06650734134455707, "hr@10": 0.13078983641517775, "hr@10_lo": 0.13045174377779511, "hr@10_hi": 0.13130997893422797}, {"name": "协同 SID，逐级生成，64 维", "kind": "cf", "seeds": 3, "ndcg@10": 0.05912572630783882, "ndcg@10_lo": 0.058353490486624145, "ndcg@10_hi": 0.059967264768416864, "hr@10": 0.11661595277105925, "hr@10_lo": 0.1144183506280721, "hr@10_hi": 0.11831941952094874}, {"name": "文本 SID，逐级生成，64 维", "kind": "text", "seeds": 3, "ndcg@10": 0.05340964642590002, "ndcg@10_lo": 0.05176930617469895, "ndcg@10_hi": 0.05427359599930714, "hr@10": 0.10738342305791787, "hr@10_lo": 0.10517281735195444, "hr@10_hi": 0.10860575797768589}, {"name": "随机码，逐级生成，64 维", "kind": "rand", "seeds": 3, "ndcg@10": 0.052114679186613756, "ndcg@10_lo": 0.05191882329582387, "ndcg@10_hi": 0.052496329813460314, "hr@10": 0.10435359288445034, "hr@10_lo": 0.10310525083872982, "hr@10_hi": 0.10505578528516814}, {"name": "协同 SID，逐级生成，128 维", "kind": "cf", "seeds": 3, "ndcg@10": 0.0635663576388849, "ndcg@10_lo": 0.06154912352604497, "ndcg@10_hi": 0.06504466737475174, "hr@10": 0.12445710124574133, "hr@10_lo": 0.12124522119060623, "hr@10_hi": 0.12713583521884997}, {"name": "文本 SID，逐级生成，128 维", "kind": "text", "seeds": 3, "ndcg@10": 0.06206495424838606, "ndcg@10_lo": 0.06152767934546826, "ndcg@10_hi": 0.06252461246942426, "hr@10": 0.12176536370965645, "hr@10_lo": 0.12073808223453227, "hr@10_hi": 0.12261059530311305}], "beam": [{"name": "文本 SID", "kind": "text", "width": [10, 20, 50, 100], "kept": [0.5998683777558408, 0.8292201382033564, 0.989470220467259, 1.0], "ndcg@10": [0.04830929001020126, 0.058872010509407206, 0.061676500564579864, 0.061718672182658495], "hr@10": [0.08172739330576578, 0.11063431380198174, 0.11843645158773504, 0.11859249434345011], "exact_ndcg": 0.06169999133142221, "exact_hr": 0.11855348365452134}, {"name": "协同 SID", "kind": "cf", "width": [10, 20, 50, 100], "kept": [0.6832095096582467, 0.9075780089153046, 0.9985141158989599, 1.0], "ndcg@10": [0.05651586541747518, 0.06681056454334407, 0.06830954058226289, 0.06832379735662482], "hr@10": [0.09549816649762034, 0.126628696262776, 0.13119294686744168, 0.13123195755637043], "exact_ndcg": 0.0683500096808393, "exact_hr": 0.1312709682452992}], "lm": {"head": ["模型", "valid HR@10", "valid NDCG@10", "test（不重训）HR@10", "NDCG@10", "参数", "可训练", "训练用时"], "rows": [["小模型，64 维（默认配置）", "0.1186", "0.0617", "0.1068", "0.0528", "0.25M", "全部", "12 分钟"], ["小模型，128 维", "0.1346", "0.0712", "0.1197", "0.0611", "0.89M", "全部", "12 分钟"], ["小模型，64 维，无时间编码、历史 50 条（与 LLM 同输入）", "0.1048", "0.0542", "0.0962", "0.0490", "0.25M", "全部", "3 分钟"], ["Qwen2.5-0.5B + LoRA", "0.1176", "0.0607", "0.1115", "0.0568", "529.91M", "35.88M", "40 分钟"], ["Qwen2.5-0.5B + LoRA + 对齐任务", "0.1126", "0.0572", "0.1042", "0.0535", "529.91M", "35.88M", "53 分钟"], ["摊平序列，随机初始化（128 维 4 层）", "0.1012", "0.0521", "0.0943", "0.0485", "1.15M", "全部", "7 分钟"], ["摊平序列，随机初始化（256 维 4 层）", "0.0981", "0.0512", "0.0910", "0.0469", "4.40M", "全部", "14 分钟"]]}, "recall": [{"name": "ID 进，ID 出（参照）", "short": "ID 进，ID 出", "kind": "id", "gauc": [0.6211541253991475, 0.6212994880030381, 0.6220690579974977], "cold": [0.5758077451449585, 0.5771117324206119, 0.5765676269615222], "r100": [0.3856045603752136, 0.3903893828392029, 0.39225271344184875], "cover": 0.7880785968614005}, {"name": "ID + 随机码 进，ID 出", "short": "ID + 随机码 进", "kind": "rand", "gauc": [0.6202071532149042, 0.6218710936732784, 0.6213148262274713], "cold": [0.5751054107827068, 0.5760896342206189, 0.5754539779548375], "r100": [0.3952646255493164, 0.39454951882362366, 0.3955519199371338], "cover": 0.7766934810321332}, {"name": "ID + 文本 SID 进，ID 出", "short": "ID + 文本 SID 进", "kind": "text", "gauc": [0.6283111479825273, 0.6282188627514166, 0.6278586120604294], "cold": [0.5875255898063386, 0.5878285507151375, 0.5882980992921094], "r100": [0.393474280834198, 0.3951452374458313, 0.39807024598121643], "cover": 0.80592553518836}, {"name": "随机码 进，逐级生成", "short": "随机码，纯生成", "kind": "rand", "gauc": [0.5922470256328328, 0.5917887732530508, 0.5930762644898029], "cold": [0.5303239941968593, 0.53136639879404, 0.5323341822425827], "r100": [0.3225964903831482, 0.3253720998764038, 0.32478833198547363], "cover": 0.21038287397248231}, {"name": "文本 SID 进，逐级生成", "short": "文本 SID，纯生成", "kind": "text", "gauc": [0.6187221760778476, 0.6191872105148112, 0.6198315979033406], "cold": [0.5730758047755751, 0.5745721641622841, 0.5752535414370766], "r100": [0.346089243888855, 0.34664076566696167, 0.3460161089897156], "cover": 0.3464328102334169}], "pub": [{"name": "公开最好 FuXi-γ-Large", "hr@10": 0.1137, "ndcg@10": 0.0571}]};
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const fmt = (v, d = 4, sign = false) => (sign && v > 0 ? "+" : "") + v.toFixed(d);
+const COL = { id: "var(--fg)", base: "var(--c-pub)", pub: "var(--c-pub)", cf: "var(--c-cf)", text: "var(--c-text)", rand: "var(--c-rand)", leaf: "var(--c-leaf)" };
+function tipFor(host) {
+  const t = document.createElement("div"); t.className = "tip"; t.hidden = true; host.appendChild(t);
+  return { show(lines, x, y) { t.replaceChildren(); lines.forEach(([b, s]) => { const r = document.createElement("div"); const bb = document.createElement("b"); bb.textContent = b; r.append(bb, " " + s); t.appendChild(r); });
+             t.hidden = false; const w = host.clientWidth; t.style.left = Math.max(0, Math.min(x + 12, w - t.offsetWidth - 4)) + "px"; t.style.top = Math.max(0, y - t.offsetHeight - 10) + "px"; },
+           hide() { t.hidden = true; } };
+}
+function hover(node, host, tip, lines) {
+  const at = ev => { const r = host.getBoundingClientRect(); const b = node.getBoundingClientRect(); tip.show(lines, (ev.clientX ?? b.left + b.width / 2) - r.left, (ev.clientY ?? b.top) - r.top); };
+  node.setAttribute("tabindex", "0"); node.addEventListener("pointermove", at); node.addEventListener("pointerleave", () => tip.hide());
+  node.addEventListener("focus", at); node.addEventListener("blur", () => tip.hide());
+}
+function table(host, head, rows) {
+  const t = document.createElement("table"); const tr = t.insertRow(); head.forEach(h => { const th = document.createElement("th"); th.textContent = h; tr.appendChild(th); });
+  rows.forEach(r => { const row = t.insertRow(); r.forEach(c => { row.insertCell().textContent = c; }); }); host.replaceChildren(t);
+}
+function press(ids, on) { ids.forEach(id => document.getElementById(id).setAttribute("aria-pressed", String(id === on))); }
+function ticks(lo, hi, max = 7) { const span = hi - lo, step = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find(s => span / s <= max) || 0.2; const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(v); return [out, step < 0.01 ? 3 : 2]; }
+
+// Horizontal dot plot: rows {name, kind, v, lo, hi, tip: [[b, s]...]}; refs {v, text}; whiskers = seed min..max
+function dots(hostId, rows, opt) {
+  const host = document.getElementById(hostId); host.replaceChildren();
+  const W = opt.W || 760, L = opt.L || 250, R = 64, rowH = 30, top = opt.refs && opt.refs.length ? 34 : 12, H = top + rows.length * rowH + 30;
+  const all = rows.flatMap(r => [r.lo ?? r.v, r.hi ?? r.v]).concat((opt.refs || []).map(r => r.v));
+  const lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0) * 0.08 || 0.01, lo = lo0 - pad, hi = hi0 + pad, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria });
+  const [tk, dg] = ticks(lo, hi, opt.maxTicks); tk.forEach(v => svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, dg))));
+  (opt.refs || []).forEach((r, i) => svg.append(el("line", { x1: x(r.v), x2: x(r.v), y1: top - 10, y2: H - 26, stroke: "var(--accent)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }),
+    el("text", { x: x(r.v), y: top - 16, "text-anchor": i ? "end" : "start", style: "fill:var(--accent)" }, r.text)));
+  const tip = tipFor(host);
+  rows.forEach((r, k) => { const y = top + k * rowH + rowH / 2, g = el("g");
+    g.append(el("text", { class: "lab", x: 0, y: y + 4 }, r.name));
+    if (r.hi > r.lo) g.append(el("line", { x1: x(r.lo), x2: x(r.hi), y1: y, y2: y, stroke: COL[r.kind], "stroke-width": 2, "stroke-linecap": "round" }));
+    g.append(el("circle", { cx: x(r.v), cy: y, r: 6, fill: COL[r.kind], stroke: "var(--panel)", "stroke-width": 2 }),
+      el("text", { class: "val", x: x(r.hi ?? r.v) + 10, y: y + 4, style: "paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round" }, fmt(r.v, opt.d || 4)),
+      el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, r.tip); svg.append(g); });
+  host.append(svg);
+}
+// Line chart over ordered groups: series {name, kind, y: [...]}; direct labels at the right end
+function lines(hostId, cats, sub, series, opt) {
+  const host = document.getElementById(hostId); host.replaceChildren();
+  const n = cats.length, W = 760, H = 330, L = 54, R = 200, T = 16, B = 58;
+  const hi = opt.hi || Math.max(...series.flatMap(s => s.y)) * 1.08, x = i => L + (i + 0.5) / n * (W - L - R), y = v => H - B - v / hi * (H - T - B);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria });
+  const [tk, dg] = ticks(0, hi); tk.forEach(v => svg.append(el("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }), el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, opt.pct ? Math.round(v * 100) + "%" : fmt(v, dg))));
+  svg.append(el("line", { class: "axis", x1: L, x2: W - R, y1: H - B, y2: H - B }));
+  cats.forEach((c, i) => svg.append(el("text", { class: "lab", x: x(i), y: H - B + 18, "text-anchor": "middle" }, c), el("text", { x: x(i), y: H - B + 34, "text-anchor": "middle" }, sub[i])));
+  svg.append(el("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, opt.xlabel));
+  const tip = tipFor(host), ends = [];
+  series.forEach(s => { svg.append(el("path", { d: s.y.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(""), fill: "none", stroke: COL[s.kind], "stroke-width": 2, "stroke-linejoin": "round" }));
+    ends.push({ s, y0: y(s.y[n - 1]) }); });
+  series.forEach(s => s.y.forEach((v, i) => { const g = el("g"); g.append(el("circle", { cx: x(i), cy: y(v), r: 4.5, fill: COL[s.kind], stroke: "var(--panel)", "stroke-width": 2 }), el("circle", { cx: x(i), cy: y(v), r: 11, fill: "transparent" }));
+    hover(g, host, tip, [[opt.pct ? (v * 100).toFixed(1) + "%" : fmt(v), s.name], [cats[i], sub[i]]]); svg.append(g); }));
+  ends.sort((a, b) => a.y0 - b.y0); ends.forEach((e, k) => { e.y = k && e.y0 - ends[k - 1].y < 15 ? ends[k - 1].y + 15 : e.y0; });
+  ends.forEach(e => svg.append(el("path", { d: `M${x(n - 1) + 7} ${e.y0.toFixed(1)}L${x(n - 1) + 20} ${e.y.toFixed(1)}`, fill: "none", stroke: COL[e.s.kind], "stroke-width": 1.2 }),
+    el("circle", { cx: x(n - 1) + 26, cy: e.y, r: 4, fill: COL[e.s.kind] }), el("text", { class: "lab", x: x(n - 1) + 35, y: e.y + 4 }, e.s.name)));
+  host.append(svg);
+}
+function drawA(key) {
+  const rows = DATA.bench.map(r => ({ name: r.name, kind: r.kind, v: r[key], lo: r[key + "_lo"], hi: r[key + "_hi"],
+    tip: [[fmt(r[key]), "test " + key.toUpperCase()], [`${r.seeds} 个种子`, `${fmt(r[key + "_lo"])} – ${fmt(r[key + "_hi"])}`], [fmt((r[key] / DATA.bench[0][key] - 1) * 100, 1, true) + "%", "相对 ID 模型"]] }));
+  dots("chart-a", rows, { aria: "各模型在公开基准 test 上的 " + key, L: 270, refs: DATA.pub.map(p => ({ v: p[key], text: `${p.name} ${fmt(p[key])}` })) });
+  table(document.getElementById("table-a"), ["模型", "test HR@10", "test NDCG@10", "种子", "NDCG@10 相对 ID 模型"],
+    DATA.bench.map(r => [r.name, `${fmt(r["hr@10"])}（${fmt(r["hr@10_lo"])}–${fmt(r["hr@10_hi"])}）`, `${fmt(r["ndcg@10"])}（${fmt(r["ndcg@10_lo"])}–${fmt(r["ndcg@10_hi"])}）`, r.seeds, fmt((r["ndcg@10"] / DATA.bench[0]["ndcg@10"] - 1) * 100, 1, true) + "%"])
+      .concat(DATA.pub.map(p => [p.name + "（论文数字）", fmt(p["hr@10"]), fmt(p["ndcg@10"]), "—", fmt((p["ndcg@10"] / DATA.bench[0]["ndcg@10"] - 1) * 100, 1, true) + "%"])));
+}
+function drawB() {
+  const b = DATA.buckets;
+  lines("chart-b", b.names.map(s => s + " 次"), b.users.map(u => u.toLocaleString() + " 人"), b.series.map(s => ({ name: s.name, kind: s.kind, y: s["hr@10"] })),
+    { aria: "各模型的 HR@10 按目标视频的训练频次分组", xlabel: "目标视频在训练行里出现的次数" });
+  table(document.getElementById("table-b"), ["模型", "全部", ...b.names.map((s, i) => `${s} 次（${b.users[i].toLocaleString()} 人）`)], b.series.map(s => [s.name, fmt(s.all), ...s["hr@10"].map(v => fmt(v))]));
+}
+function drawC() {
+  const c = DATA.beam, w = c[0].width;
+  lines("chart-c", w.map(v => "宽度 " + v), w.map(() => ""), c.map(s => ({ name: s.name, kind: s.kind, y: s.kept })), { aria: "beam 宽度与保住的 top-10 命中比例", xlabel: "beam 宽度", hi: 1.04, pct: true });
+  table(document.getElementById("table-c"), ["beam 宽度", ...c.flatMap(s => [s.name + " HR@10", "NDCG@10", "保住的 top-10 命中"])],
+    w.map((v, i) => [v, ...c.flatMap(s => [fmt(s["hr@10"][i]), fmt(s["ndcg@10"][i]), (s.kept[i] * 100).toFixed(1) + "%"])]).concat([["精确打分", ...c.flatMap(s => [fmt(s.exact_hr), fmt(s.exact_ndcg), "—"])]]));
+}
+function drawD() {
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, v = DATA.recall;
+  [["chart-d1", "gauc", "rand GAUC"], ["chart-d2", "cold", "冷门切片 GAUC"], ["chart-d3", "r100", "std Recall@100"]].forEach(([id, k, label]) =>
+    dots(id, v.map(r => ({ name: r.short, kind: r.kind, v: mean(r[k]), lo: Math.min(...r[k]), hi: Math.max(...r[k]),
+      tip: [[fmt(mean(r[k])), label], [r.name, `${r[k].length} 个种子：${r[k].map(z => fmt(z)).join(" / ")}`], [fmt(mean(r[k]) - mean(v[0][k]), 4, true), "对 ID 参照"]] })), { aria: label, W: 340, L: 122, maxTicks: 4 }));
+  table(document.getElementById("table-d"), ["模型", "rand GAUC", "冷门切片 GAUC", "std Recall@100", "覆盖率@100"], v.map(r => [r.name, fmt(mean(r.gauc)), fmt(mean(r.cold)), fmt(mean(r.r100)), fmt(r.cover, 3)]));
+}
+function drawE() { table(document.getElementById("table-e"), DATA.lm.head, DATA.lm.rows); }
+function toggleTable(btn, chart, tab) { const b = document.getElementById(btn); b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", String(on)); document.getElementById(chart).hidden = on; document.getElementById(tab).hidden = !on; }); }
+drawA("ndcg@10"); drawB(); drawC(); drawD(); drawE();
+["a-ndcg@10", "a-hr@10"].forEach(id => document.getElementById(id).addEventListener("click", () => { press(["a-ndcg@10", "a-hr@10"], id); drawA(id.slice(2)); }));
+toggleTable("a-tab", "chart-a", "table-a"); toggleTable("b-tab", "chart-b", "table-b"); toggleTable("c-tab", "chart-c", "table-c"); toggleTable("d-tab", "chart-d-wrap", "table-d");
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+[
+ {
+  "lr": 0.001,
+  "lr_emb": 0.001,
+  "epochs": 40,
+  "tokens": 20000,
+  "max_items": 50,
+  "warmup": 200,
+  "eval_users": 5000,
+  "eval_every": 4,
+  "eval_batch": 256,
+  "width": 50,
+  "log_every": 0,
+  "seeds": [
+   0
+  ],
+  "name": "t0_h128_l4_text",
+  "sid": "text64_3x256",
+  "backbone": {
+   "hidden": 128,
+   "layers": 4,
+   "heads": 4,
+   "ff": 512,
+   "dropout": 0.1
+  }
+ },
+ {
+  "lr": 0.001,
+  "lr_emb": 0.001,
+  "epochs": 40,
+  "tokens": 20000,
+  "max_items": 50,
+  "warmup": 200,
+  "eval_users": 5000,
+  "eval_every": 4,
+  "eval_batch": 256,
+  "width": 50,
+  "log_every": 0,
+  "seeds": [
+   0
+  ],
+  "name": "t0_h256_l4_text",
+  "sid": "text64_3x256",
+  "backbone": {
+   "hidden": 256,
+   "layers": 4,
+   "heads": 4,
+   "ff": 1024,
+   "dropout": 0.1
+  }
+ }
+]

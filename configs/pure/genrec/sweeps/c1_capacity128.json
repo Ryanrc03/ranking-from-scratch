@@ -1,0 +1,55 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "c1_d128_random",
+  "sid": "random_3x256",
+  "dim": 128
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "c1_d128_id",
+  "sid": "text64_3x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "dim": 128
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "c1_d128_cf",
+  "sid": "cf_3x256",
+  "dim": 128
+ }
+]

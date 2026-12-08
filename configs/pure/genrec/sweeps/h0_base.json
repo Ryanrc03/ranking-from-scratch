@@ -1,0 +1,3 @@
+[
+ {"name": "h0_leaf2_cf_d128", "sid": "cfb_2x256", "leaf": "item", "item_in": ["id"], "dim": 128, "rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3}
+]

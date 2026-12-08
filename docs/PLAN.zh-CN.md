@@ -131,6 +131,7 @@ D:/sideProjects/kuairank/
 
 - SASRec / HSTU 风格的 Transformer 在每个用户 1 万条的长序列上训练：(a) 作为序列编码器替换 DIN 的 attention，比较 GAUC；(b) 作为下一视频预测（sampled softmax，候选池为同期曝光视频），用 Recall@K / NDCG@K 评估。
 - 这一步把"判别式排序"和"生成式序列模型"放在同一数据、同一指标下对比，正是 HSTU 论文的论证方式；之后再换到 Yambda / TencentGR 做大规模版本。
+- 相关论文（召回 / 粗排 / 精排 / 重排 / 混排 / 生成式）的阅读清单：[PAPERS](PAPERS.zh-CN.md)。
 
 ## 6. 简历上怎么写（预期产出）
 

@@ -1,0 +1,5 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h8_pt_k1024", "sid": "cfb_2x1024", "protos_tie": 8},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h8_pt_k64", "sid": "cfb_2x64", "protos_tie": 118},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h8_pt30_d128", "sid": "cfbp_2x256", "protos_tie": 30, "dim": 128}
+]

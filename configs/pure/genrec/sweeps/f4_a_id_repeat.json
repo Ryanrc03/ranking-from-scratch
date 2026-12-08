@@ -1,0 +1,25 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "eval_every": 4,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "f4_a_id_repeat",
+  "repeat_bias": true,
+  "final_epochs": 88
+ }
+]

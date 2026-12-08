@@ -1,0 +1,3 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "sid": "rand_2x256", "name": "h14_rand_pt30_aux", "protos_tie": 30, "aux_id": 1.0, "hybrid": [50, 100], "save": true}
+]

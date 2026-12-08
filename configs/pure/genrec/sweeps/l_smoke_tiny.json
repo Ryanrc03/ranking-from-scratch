@@ -1,0 +1,19 @@
+[
+ {
+  "name": "tiny",
+  "sid": "text64_3x256",
+  "backbone": {
+   "hidden": 64,
+   "layers": 2,
+   "heads": 2,
+   "ff": 256
+  },
+  "epochs": 1,
+  "lr": 0.001,
+  "tokens": 20000,
+  "eval_users": 500,
+  "log_every": 50,
+  "max_items": 50,
+  "warmup": 20
+ }
+]

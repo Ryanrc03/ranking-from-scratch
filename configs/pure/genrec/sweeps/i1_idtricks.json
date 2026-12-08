@@ -1,0 +1,88 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i1_id_mlp_aux",
+  "out_mlp": true,
+  "out_aux": 1.0
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i1_id_ema",
+  "ema": 0.999
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i1_id_do1",
+  "dropout": 0.1
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i1_id_ema_do1",
+  "ema": 0.999,
+  "dropout": 0.1
+ }
+]

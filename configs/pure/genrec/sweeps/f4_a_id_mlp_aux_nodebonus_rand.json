@@ -1,0 +1,27 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "eval_every": 4,
+  "sid": "rand_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "f4_a_id_mlp_aux_nodebonus_rand",
+  "out_mlp": true,
+  "out_aux": 1.0,
+  "node_bonus": true,
+  "final_epochs": 88
+ }
+]

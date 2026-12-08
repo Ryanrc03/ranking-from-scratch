@@ -5,7 +5,8 @@
   FieldTransformer  the cross part: self-attention over the field tokens (AutoInt, Song et al. 2019)
   Unified           one stack over the event tokens and the field tokens (a small OneTrans, Zhang et al. 2025)
 
-All of them use the same pre-LN encoder. Sequences arrive most recent first with a validity mask; attention masks are
+All of them use the same pre-LN encoder. own_ffn gives every feature token its own feed-forward net (the event tokens of
+the unified stack keep sharing one), as OneTrans and RankMixer do for heterogeneous features. Sequences arrive most recent first with a validity mask; attention masks are
 boolean "may attend" tensors [B, queries, keys] (or [B, 1, keys] when every query sees the same keys).
 """
 from __future__ import annotations
@@ -16,19 +17,32 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from kurec.pure.rank.mixer import TokenLinear
+
 
 class Block(nn.Module):
-    """x + Attention(LN(x)), then x + FFN(LN(x))."""
+    """x + Attention(LN(x)), then x + FFN(LN(x)). own: the last `own` tokens each have a feed-forward net of their own;
+    rest: there are tokens before them, which share one."""
 
-    def __init__(self, d: int, heads: int, ff: int, dropout: float):
+    def __init__(self, d: int, heads: int, ff: int, dropout: float, own: int = 0, rest: bool = True):
         super().__init__()
         if d % heads:
             raise ValueError(f"width {d} is not a multiple of {heads} heads")
         self.heads, self.p = heads, dropout
         self.n1, self.n2 = nn.LayerNorm(d), nn.LayerNorm(d)
         self.qkv, self.proj = nn.Linear(d, 3 * d), nn.Linear(d, d)
-        self.ff = nn.Sequential(nn.Linear(d, ff * d), nn.GELU(), nn.Linear(ff * d, d))
+        self.own = own
+        if rest or not own:
+            self.ff = nn.Sequential(nn.Linear(d, ff * d), nn.GELU(), nn.Linear(ff * d, d))
+        if own:
+            self.own1, self.own2 = TokenLinear(own, d, ff * d), TokenLinear(own, ff * d, d)
         self.drop = nn.Dropout(dropout)
+
+    def feed_forward(self, y):
+        if not self.own:
+            return self.ff(y)
+        o = self.own2(F.gelu(self.own1(y[:, -self.own:])))
+        return torch.cat([self.ff(y[:, :-self.own]), o], 1) if y.shape[1] > self.own else o
 
     def qkv_heads(self, x):
         """Queries, keys and values, each [B, heads, L, d / heads]."""
@@ -40,7 +54,7 @@ class Block(nn.Module):
         q, k, v = self.qkv_heads(x)
         a = F.scaled_dot_product_attention(q, k, v, attn_mask=allow[:, None], dropout_p=self.p if self.training else 0.0)
         x = x + self.drop(self.proj(a.transpose(1, 2).reshape(B, L, d)))
-        return x + self.drop(self.ff(self.n2(x)))
+        return x + self.drop(self.feed_forward(self.n2(x)))
 
     def weights(self, x, allow):
         """[B, heads, L, L] attention weights of the forward pass (for analysis; forward never builds them)."""
@@ -50,9 +64,9 @@ class Block(nn.Module):
 
 
 class Encoder(nn.Module):
-    def __init__(self, d: int, layers: int, heads: int, ff: int, dropout: float):
+    def __init__(self, d: int, layers: int, heads: int, ff: int, dropout: float, own: int = 0, rest: bool = True):
         super().__init__()
-        self.blocks = nn.ModuleList(Block(d, heads, ff, dropout) for _ in range(layers))
+        self.blocks = nn.ModuleList(Block(d, heads, ff, dropout, own, rest) for _ in range(layers))
         self.norm = nn.LayerNorm(d)
 
     def forward(self, x, allow):
@@ -173,10 +187,10 @@ class FieldTransformer(nn.Module):
     """Self-attention over the field tokens; the output is all token states, flattened."""
 
     def __init__(self, groups: list[int], dim: int, d_model: int, layers: int, heads: int, ff: int, dropout: float,
-                 tokens: str, cap: int):
+                 tokens: str, cap: int, own_ffn: bool = False):
         super().__init__()
         self.tok = Tokenizer(groups, dim, d_model, tokens, cap)
-        self.enc = Encoder(d_model, layers, heads, ff, dropout)
+        self.enc = Encoder(d_model, layers, heads, ff, dropout, self.tok.n_tokens if own_ffn else 0, rest=False)
         self.out_dim = self.tok.n_tokens * d_model
 
     def forward(self, e):
@@ -205,14 +219,14 @@ class Unified(nn.Module):
     """One encoder over [event tokens, feature tokens]; the output is the feature-token states, flattened."""
 
     def __init__(self, groups: list[int], dim: int, n: int, d_model: int, layers: int, heads: int, ff: int,
-                 dropout: float, tokens: str, cap: int, pos: bool, causal: bool):
+                 dropout: float, tokens: str, cap: int, pos: bool, causal: bool, own_ffn: bool = False):
         super().__init__()
         self.tok = Tokenizer(groups, dim, d_model, tokens, cap)
         self.seq_in = nn.Linear(dim, d_model)
         self.pos = nn.Embedding(n, d_model) if pos else None
         if pos:
             nn.init.normal_(self.pos.weight, std=0.02)
-        self.enc = Encoder(d_model, layers, heads, ff, dropout)
+        self.enc = Encoder(d_model, layers, heads, ff, dropout, self.tok.n_tokens if own_ffn else 0)
         self.causal = causal
         self.out_dim = self.tok.n_tokens * d_model
 

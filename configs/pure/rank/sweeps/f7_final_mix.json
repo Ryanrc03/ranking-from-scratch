@@ -1,0 +1,7 @@
+[
+ {"name": "fin7_mx", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_dim": 128},
+ {"name": "fin7_mx_par", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [256, 128], "n_cross": 2, "mx_dim": 128, "cross_mode": "parallel"},
+ {"name": "fin7_mx_noneflat", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_dim": 128, "mx_mix": "none", "mx_pool": "flat"},
+ {"name": "fin7_mx_din", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_dim": 128, "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din"},
+ {"name": "fin7_mx_flat_din", "seeds": [0, 1, 2], "expo_head": true, "neg_ratio": 1.0, "epochs": 10, "patience": 3, "expo_form": "odds", "expo_alpha": 0.5, "select_on": "sel_snap", "cross": "mix", "bottom": [], "n_cross": 2, "mx_dim": 128, "mx_pool": "flat", "seq_keep_mean": true, "seq_src": "expo", "seq_side": ["tag", "gap", "fb"], "seq": "din"}
+]

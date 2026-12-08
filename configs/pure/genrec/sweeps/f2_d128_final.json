@@ -1,0 +1,48 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "eval_every": 10,
+  "name": "f2_d128_text64",
+  "sid": "text64_3x256",
+  "final_epochs": 76,
+  "beam": [
+   10,
+   20,
+   50
+  ],
+  "dim": 128
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "eval_every": 10,
+  "name": "f2_d128_cf",
+  "sid": "cf_3x256",
+  "final_epochs": 44,
+  "beam": [
+   10,
+   20,
+   50
+  ],
+  "dim": 128
+ }
+]

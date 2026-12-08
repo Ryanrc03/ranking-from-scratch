@@ -1,0 +1,102 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "b0_id_id",
+  "sid": "text64_3x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "b0_sid_id",
+  "sid": "text64_3x256",
+  "item_in": [
+   "sid"
+  ],
+  "out": "id",
+  "eval_batch": 1024
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "b0_idsid_id",
+  "sid": "text64_3x256",
+  "item_in": [
+   "id",
+   "sid"
+  ],
+  "out": "id",
+  "eval_batch": 1024
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "b0_idsid_sid",
+  "sid": "text64_3x256",
+  "item_in": [
+   "id",
+   "sid"
+  ],
+  "out": "sid"
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "b0_id_sid",
+  "sid": "text64_3x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "sid"
+ }
+]

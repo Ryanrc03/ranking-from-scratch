@@ -1,0 +1,71 @@
+[
+ {
+  "epochs": 40,
+  "eval_every": 4,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "name": "r2_id",
+  "sid": "pure_text64b_3x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id"
+ },
+ {
+  "epochs": 40,
+  "eval_every": 4,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "name": "r2_text_idsid",
+  "sid": "pure_text64b_3x256",
+  "item_in": [
+   "id",
+   "sid"
+  ],
+  "out": "id"
+ },
+ {
+  "epochs": 40,
+  "eval_every": 4,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "name": "r2_random_idsid",
+  "sid": "pure_random_3x256",
+  "item_in": [
+   "id",
+   "sid"
+  ],
+  "out": "id"
+ },
+ {
+  "epochs": 40,
+  "eval_every": 4,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "name": "r2_text_sid",
+  "sid": "pure_text64b_3x256"
+ },
+ {
+  "epochs": 40,
+  "eval_every": 4,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "name": "r2_random_sid",
+  "sid": "pure_random_3x256"
+ }
+]

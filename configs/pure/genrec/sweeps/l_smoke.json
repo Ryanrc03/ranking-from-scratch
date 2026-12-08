@@ -1,0 +1,14 @@
+[
+ {
+  "name": "qwen",
+  "sid": "text64_3x256",
+  "epochs": 1,
+  "eval_users": 100,
+  "tokens": 1500,
+  "align": 0.3,
+  "log_every": 10,
+  "max_items": 50,
+  "warmup": 5,
+  "eval_batch": 16
+ }
+]

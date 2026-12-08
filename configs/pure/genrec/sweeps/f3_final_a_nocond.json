@@ -1,0 +1,3 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0, 1, 2], "eval_every": 4, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "sid": "cfbp_2x256", "protos_tie": 30, "name": "f3_a_pt30_aux_nocond", "aux_id": 1.0, "hybrid": [50], "cond": false, "final_epochs": 92}
+]

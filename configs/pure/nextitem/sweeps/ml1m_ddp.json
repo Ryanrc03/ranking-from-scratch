@@ -1,0 +1,32 @@
+[
+ {
+  "name": "m0_sasrec_ddp8",
+  "seeds": [0],
+  "final_epochs": 100,
+  "dim": 50,
+  "heads": 1,
+  "ff": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98,
+  "eval_every": 1,
+  "accum": 8
+ },
+ {
+  "name": "m0_sasrec_ddp4",
+  "seeds": [0],
+  "final_epochs": 100,
+  "dim": 50,
+  "heads": 1,
+  "ff": 1,
+  "loss": "sampled",
+  "n_neg": 128,
+  "out_norm": true,
+  "temperature": 0.05,
+  "beta2": 0.98,
+  "eval_every": 1,
+  "accum": 4
+ }
+]

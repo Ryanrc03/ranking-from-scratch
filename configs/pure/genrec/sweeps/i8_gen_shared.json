@@ -1,0 +1,31 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "leaf": "item",
+  "item_in": [
+   "id"
+  ],
+  "leaf_tie": true,
+  "leaf_mask": true,
+  "sid": "cfbp_2x256",
+  "name": "i8_gen_shared_nocond",
+  "protos_tie": 30,
+  "aux_id": 1.0,
+  "hybrid": [
+   50
+  ],
+  "save": true,
+  "head": "shared",
+  "cond": false
+ }
+]

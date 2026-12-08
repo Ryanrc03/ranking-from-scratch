@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>精排第四轮：LHUC 与 RankMixer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column (max 1080px); figures are panels that scroll sideways on phones; charts carry a table twin. */
+  :root {
+    --bg: #f6f7f4; --fg: #1d2426; --muted: #5d6a6e; --line: #c9d0cc; --panel: #ffffff; --accent: #b8541c;
+    --g-ctx: #0e7f84; --g-user: #4f55c4; --g-video: #b9731a; --g-task: #3d7a3a; --soft: #eef0ec;
+    --s1: #2a78d6; --s1-soft: #9ec5f4; --s2: #eb6834; --grid: #e1e0d9; --axis: #c3c2b7;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+      --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-task: #7cc078; --soft: #262d31;
+      --s1: #3987e5; --s1-soft: #1c5cab; --s2: #d95926; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a;
+    --g-ctx: #3fbcc0; --g-user: #8f94ea; --g-video: #e0a04a; --g-task: #7cc078; --soft: #262d31;
+    --s1: #3987e5; --s1-soft: #1c5cab; --s2: #d95926; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-block: 36px 64px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 0; padding-top: 8px; border-top: 2px solid var(--fg); text-wrap: balance; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 0; max-width: 46em; }
+  .lede { color: var(--muted); }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: .9em; background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+  .sec { display: flex; flex-direction: column; gap: 14px; }
+  .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .findings > div { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .findings b { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+  .findings span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  figure .scroll { overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; }
+  figure .scroll svg.wide { min-width: 760px; }
+  figcaption { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 60em; }
+  figcaption b { color: var(--fg); font-weight: 500; }
+  .dg text { font-family: var(--font-body); font-size: 12.5px; fill: currentColor; }
+  .dg .mono { font-family: var(--font-mono); font-size: 11.5px; }
+  .dg .mut { fill: var(--muted); }
+  .dg .box { fill: var(--panel); stroke: currentColor; stroke-width: 1; }
+  .dg .alt { fill: var(--soft); stroke: var(--line); stroke-width: 1; }
+  .dg .hot { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+  .dg .ln { stroke: currentColor; stroke-width: 1.2; fill: none; }
+  .dg .acc { fill: var(--accent); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  .head .sub { color: var(--muted); font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctl button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  .ctl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+  .ctl button:focus-visible, .chart [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .chart { position: relative; }
+  .chart text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+  .chart .lab { fill: var(--fg); }
+  .chart .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11.5px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 4px; max-width: 260px; z-index: 2; }
+  .tip b { font-family: var(--font-mono); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 500; }
+  .tablewrap { overflow-x: auto; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .foot { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="sec">
+    <div class="eyebrow">KUAIRAND-PURE · 精排第四轮 · 2026-11-30</div>
+    <h1>LHUC 和 RankMixer 各自只多 0.001，而且都叠不到序列模型上</h1>
+    <p class="lede">在 KuaiRand-Pure 的精排里，这一轮做了两件事：给 MLP 加 LHUC 一族的个性化门控；把底座 MLP 换成 RankMixer 一类按 token 组织的主干。探路在 valid 上单种子，定稿各 3 个种子，差值是配对用户 bootstrap 的 95% 区间。</p>
+    <div class="findings"><div><b>+0.0009</b><span>最朴素的 LHUC（门只看 user_id，乘在底座隐层上）相对 MLP 的随机曝光点击 GAUC（test，区间 +0.0005 到 +0.0013）。PPNet 是 −0.0023。</span></div><div><b>+0.0014</b><span>RankMixer 主干相对 MLP（区间 +0.0009 到 +0.0019）。token 之间完全不交换的对照是 +0.0018。</span></div><div><b>−0.0037</b><span>RankMixer（取平均）叠上 DIN 之后，相对 MLP + DIN。换成展平是 −0.0008；在 early fusion 上换主干是 −0.0001。没有一个组合超过 MLP 加序列。</span></div><div><b>0.6342</b><span>最好的仍是上一轮的 MLP + early fusion。这一轮两处改动的幅度是它相对 MLP 的增益（+0.0059）的两成左右。</span></div></div>
+  </header>
+
+  <section class="sec">
+    <h2>这一轮改了哪两处</h2>
+    <p>精排的主体是：约 53 个字段的 embedding 拼成 x0，过两层的底座 MLP，再分到各个任务塔。第一处改动不换主体，只在它上面加乘法的门；第二处把底座 MLP 整个换成按 token 组织的主干。</p>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 318" role="img" aria-label="LHUC 门控的三个位置：输入上、底座 MLP 的每个隐层上、每个任务塔的隐层上；门由一个小网络根据上下文算出">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="16" y="24" class="mut">主体（不变）</text>
+        <rect class="box" x="16" y="44" width="150" height="56" rx="4"/><text x="28" y="67">53 个字段</text><text x="28" y="87" class="mono mut">x0：848 维</text>
+        <rect class="box" x="258" y="44" width="130" height="56" rx="4"/><text x="270" y="67">底座第 1 层</text><text x="270" y="87" class="mono mut">256，ReLU</text>
+        <rect class="box" x="480" y="44" width="130" height="56" rx="4"/><text x="492" y="67">底座第 2 层</text><text x="492" y="87" class="mono mut">128，ReLU</text>
+        <rect class="box" x="702" y="44" width="130" height="56" rx="4"/><text x="714" y="67">任务塔 × 4</text><text x="714" y="87" class="mono mut">64，ReLU</text>
+        <text x="880" y="67">logit</text><text x="880" y="87" class="mono mut">× 4</text>
+        <path class="ln" d="M166 72H198M226 72H250" marker-end="url(#ar)"/><path class="ln" d="M388 72H420M448 72H472" marker-end="url(#ar)"/>
+        <path class="ln" d="M610 72H642M670 72H694" marker-end="url(#ar)"/><path class="ln" d="M832 72H848M870 72H872" marker-end="url(#ar)"/>
+        <g fill="var(--panel)" stroke="var(--accent)" stroke-width="2"><circle cx="212" cy="72" r="14"/><circle cx="434" cy="72" r="14"/><circle cx="656" cy="72" r="14"/><circle cx="859" cy="72" r="11"/></g>
+        <g class="mono" text-anchor="middle" style="fill:var(--accent);font-size:15px"><text x="212" y="77">×</text><text x="434" y="77">×</text><text x="656" y="77">×</text><text x="859" y="77">×</text></g>
+        <g text-anchor="middle" class="mono mut"><text x="212" y="118">input</text><text x="434" y="118">bottom</text><text x="656" y="118">bottom</text><text x="859" y="118">tower</text></g>
+        <g text-anchor="middle" class="mut"><text x="212" y="136">EPNet</text><text x="545" y="136">LHUC：按人缩放隐层单元</text><text x="859" y="136">PPNet：每个任务一套</text></g>
+        <path d="M212 152V196M434 152V196M656 152V196M859 152V196M212 196H859M536 196V212" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="5 4" fill="none"/>
+        <rect class="hot" x="330" y="212" width="412" height="48" rx="4"/><text x="344" y="233">门网络</text><text x="344" y="251" class="mono mut">g = 2 · sigmoid( W2 · ReLU( W1 · c ) )，W2 初始为 0 → g = 1</text>
+        <rect class="alt" x="16" y="212" width="262" height="92" rx="4"/><text x="28" y="233">c：门看什么</text>
+        <text x="28" y="253" class="mono mut">user / ustat / item / hist / all</text><text x="28" y="270" class="mut">模型已有的字段，进门前截断梯度</text><text x="28" y="290" class="mono mut">uid / iid</text><text x="104" y="290" class="mut">只给门用的 id embedding</text>
+        <path class="ln" d="M278 236H322" marker-end="url(#ar)"/>
+      </svg>
+      </div>
+      <figcaption><b>图 1　LHUC 门控的三个位置。</b>门是一个逐元素的乘数，取值在 0 到 2 之间，由一个小网络根据上下文 c 算出。放在输入上是 EPNet，放在底座每个隐层上是 LHUC 的原意，放在任务塔上、每个任务各一套是 PPNet。门网络最后一层从 0 开始，所以带门的模型和不带门的模型起点相同。</figcaption>
+    </figure>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 330" role="img" aria-label="RankMixer 的一个块：把输入切成 token、每个 token 自己的投影，token mixing 把每个 token 的第 h 份拼成第 h 个新 token，然后每个 token 过自己的前馈层">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="16" y="24" class="mut">① 切 token</text><text x="262" y="24" class="mut">② token mixing（没有参数）</text><text x="640" y="24" class="mut">③ 每个 token 自己的前馈层</text>
+        <rect class="box" x="16" y="44" width="54" height="176" rx="4"/><text x="43" y="238" text-anchor="middle" class="mono mut">x0</text>
+        <g stroke="var(--line)"><line x1="16" x2="70" y1="88" y2="88"/><line x1="16" x2="70" y1="132" y2="132"/><line x1="16" x2="70" y1="176" y2="176"/></g>
+        <g class="ln"><path d="M70 66H112" marker-end="url(#ar2)"/><path d="M70 110H112" marker-end="url(#ar2)"/><path d="M70 154H112" marker-end="url(#ar2)"/><path d="M70 198H112" marker-end="url(#ar2)"/></g>
+        <g class="mono mut" style="font-size:10.5px"><text x="76" y="60">W₁</text><text x="76" y="104">W₂</text><text x="76" y="148">W₃</text><text x="76" y="192">W₄</text></g>
+        <g id="before">
+          <g fill="var(--g-ctx)"><rect x="120" y="52" width="26" height="28"/><rect x="148" y="52" width="26" height="28"/><rect x="176" y="52" width="26" height="28"/><rect x="204" y="52" width="26" height="28"/></g>
+          <g fill="var(--g-user)"><rect x="120" y="96" width="26" height="28"/><rect x="148" y="96" width="26" height="28"/><rect x="176" y="96" width="26" height="28"/><rect x="204" y="96" width="26" height="28"/></g>
+          <g fill="var(--g-video)"><rect x="120" y="140" width="26" height="28"/><rect x="148" y="140" width="26" height="28"/><rect x="176" y="140" width="26" height="28"/><rect x="204" y="140" width="26" height="28"/></g>
+          <g fill="var(--g-task)"><rect x="120" y="184" width="26" height="28"/><rect x="148" y="184" width="26" height="28"/><rect x="176" y="184" width="26" height="28"/><rect x="204" y="184" width="26" height="28"/></g>
+        </g>
+        <text x="175" y="238" text-anchor="middle" class="mono mut">4 个 token × 4 份</text>
+        <path class="ln" d="M244 132H322" marker-end="url(#ar2)"/><text x="283" y="122" text-anchor="middle" class="mut">第 h 份</text><text x="283" y="150" text-anchor="middle" class="mut">→ 第 h 个</text>
+        <g id="after">
+          <g><rect x="334" y="52" width="26" height="28" fill="var(--g-ctx)"/><rect x="362" y="52" width="26" height="28" fill="var(--g-user)"/><rect x="390" y="52" width="26" height="28" fill="var(--g-video)"/><rect x="418" y="52" width="26" height="28" fill="var(--g-task)"/></g>
+          <g><rect x="334" y="96" width="26" height="28" fill="var(--g-ctx)"/><rect x="362" y="96" width="26" height="28" fill="var(--g-user)"/><rect x="390" y="96" width="26" height="28" fill="var(--g-video)"/><rect x="418" y="96" width="26" height="28" fill="var(--g-task)"/></g>
+          <g><rect x="334" y="140" width="26" height="28" fill="var(--g-ctx)"/><rect x="362" y="140" width="26" height="28" fill="var(--g-user)"/><rect x="390" y="140" width="26" height="28" fill="var(--g-video)"/><rect x="418" y="140" width="26" height="28" fill="var(--g-task)"/></g>
+          <g><rect x="334" y="184" width="26" height="28" fill="var(--g-ctx)"/><rect x="362" y="184" width="26" height="28" fill="var(--g-user)"/><rect x="390" y="184" width="26" height="28" fill="var(--g-video)"/><rect x="418" y="184" width="26" height="28" fill="var(--g-task)"/></g>
+        </g>
+        <text x="389" y="238" text-anchor="middle" class="mono mut">每个新 token 含全部 4 个来源</text>
+        <text x="520" y="122" text-anchor="middle" class="mut">加回原 token</text><text x="520" y="150" text-anchor="middle" class="mut">LayerNorm</text>
+        <path class="ln" d="M456 132H476M564 132H584" marker-end="url(#ar2)"/>
+        <g class="ln"><path d="M592 66H632" marker-end="url(#ar2)"/><path d="M592 110H632" marker-end="url(#ar2)"/><path d="M592 154H632" marker-end="url(#ar2)"/><path d="M592 198H632" marker-end="url(#ar2)"/><path d="M592 66V198"/></g>
+        <g><rect class="hot" x="640" y="50" width="120" height="32" rx="4"/><rect class="hot" x="640" y="94" width="120" height="32" rx="4"/><rect class="hot" x="640" y="138" width="120" height="32" rx="4"/><rect class="hot" x="640" y="182" width="120" height="32" rx="4"/></g>
+        <g class="mono"><text x="652" y="71">FFN₁</text><text x="652" y="115">FFN₂</text><text x="652" y="159">FFN₃</text><text x="652" y="203">FFN₄</text></g>
+        <g class="mono mut" style="font-size:10.5px"><text x="694" y="71">D→2D→D</text><text x="694" y="115">D→2D→D</text><text x="694" y="159">D→2D→D</text><text x="694" y="203">D→2D→D</text></g>
+        <g class="ln"><path d="M760 66H790V132H820" marker-end="url(#ar2)"/><path d="M760 110H790M760 154H790M760 198H790V132"/></g>
+        <rect class="box" x="828" y="104" width="116" height="56" rx="4"/><text x="840" y="127">取平均</text><text x="840" y="147" class="mono mut">→ 任务塔</text>
+        <text x="700" y="238" text-anchor="middle" class="mono mut">参数互不共享</text>
+        <rect class="alt" x="16" y="262" width="928" height="56" rx="4"/>
+        <text x="28" y="284">对照的两个开关</text>
+        <text x="150" y="284" class="mono mut">mx_mix</text><text x="212" y="284">token（上图）｜attn：换成自注意力｜none：token 之间不交换</text>
+        <text x="150" y="306" class="mono mut">mx_ffn</text><text x="212" y="306">token（上图）｜shared：所有 token 共用一个前馈层，也就是普通 Transformer</text>
+      </svg>
+      </div>
+      <figcaption><b>图 2　RankMixer 的一个块（图里画 4 个 token，实验用 8 个）。</b>① 字段 embedding 按语义组的顺序拼成 x0，等分成 T 段，每段用自己的权重投成一个 token。② token mixing 不含参数：每个 token 切成 T 份，所有 token 的第 h 份拼成第 h 个新 token，于是一步之后每个 token 都含有全部来源的信息。③ 每个 token 过自己的前馈层。它与普通 Transformer 的两点区别正好对应下面两个开关。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>结果</h2>
+    <figure>
+      <div class="head"><div><h3>无偏尺子：随机曝光上的 GAUC，相对各组基线的差</h3><div class="sub" id="a-sub"></div></div>
+        <div class="ctl" role="group" aria-label="目标"><button id="a-click" aria-pressed="true">点击</button><button id="a-lv" aria-pressed="false">长观看</button><button id="a-tab" aria-pressed="false">表格</button></div></div>
+      <div class="chart" id="chart-a"></div><div class="tablewrap" id="table-a" hidden></div>
+      <figcaption><b>读法。</b>第一组是门控：把 user_id 直接拼进输入是负的，同一个 id 改成乘在底座隐层上的门是 +0.0009；门只看已有的用户特征没有效果；PPNet 显著为负。第二组是主干：RankMixer、token 之间不交换的对照、与 MLP 并联，三者都在 +0.001 到 +0.002，所以起作用的是按段分开的参数，而不是 token mixing。第三组把两处改动叠到序列模型上：门没有效果；RankMixer 取平均的版本把 DIN 的增益丢了，展平的版本配 DIN 略低、配 early fusion 持平。主干自己的那 0.0014 没有加上去。</figcaption>
+    </figure>
+    <figure>
+      <div class="head"><div><h3>探路：token 之间怎么交换 × 前馈层是否共享</h3><div class="sub" id="b-sub"></div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="b-tab" aria-pressed="false">表格</button></div></div>
+      <div class="chart" id="chart-b"></div><div class="tablewrap" id="table-b" hidden></div>
+      <figcaption><b>读法。</b>同一种交换方式下，每个 token 自己的前馈层都比共享的高（三次同向，各约 0.001）；token mixing 比自注意力高 0.002，训练快 2.7 倍；完全不交换也只低 0.001。所有点都落在基线上下两三个标准差之内，这张图只能说明方向，结论以上面 3 个种子的定稿为准。</figcaption>
+    </figure>
+  </section>
+
+  <p class="foot">数据与口径见 docs/RANK4_LHUC_MIXER.zh-CN.md。rand 是随机曝光（无偏）。运行目录 runs/*_pure_rank_{g0_,m0_,m2_,m3_,x0_,fin7_}*。</p>
+</div>
+
+<script>
+const DATA = {"gauc": {"sub": "test，3 个种子；点是配对差值，横线是 95% 区间；每组对各自的基线", "rows": [{"name": "user_id 直接当输入特征（对照）", "group": "LHUC 门控，对 MLP 基线", "click": {"d": -0.0006570183374561725, "lo": -0.001132104248507897, "hi": -9.900030890430926e-05, "abs": 0.627612166443637}, "lv": {"d": -0.0013315403791952678, "lo": -0.0020791422158648403, "hi": -0.0006456131774048917, "abs": 0.6641261963605154}}, {"name": "门看用户特征，放在底座", "group": "LHUC 门控，对 MLP 基线", "click": {"d": 0.00016948852051823163, "lo": -0.00019243358232161575, "hi": 0.0005479141744305139, "abs": 0.6284386729986552}, "lv": {"d": 5.231799088123072e-06, "lo": -0.0005395005714130286, "hi": 0.0006029923229325531, "abs": 0.6654629690107233}}, {"name": "门看 user_id，放在底座（LHUC）", "group": "LHUC 门控，对 MLP 基线", "click": {"d": 0.0008731362615370052, "lo": 0.00045965152466390563, "hi": 0.001304985273637124, "abs": 0.6291423206990508}, "lv": {"d": 0.000801595744721442, "lo": 0.00023069547268569538, "hi": 0.0013933158958311655, "abs": 0.6662593325587812}}, {"name": "门看全部字段 + 两个 id，放在任务塔（PPNet）", "group": "LHUC 门控，对 MLP 基线", "click": {"d": -0.0022515906709356897, "lo": -0.0028315030218887065, "hi": -0.0016706419166561896, "abs": 0.6260175939665975}, "lv": {"d": -0.0016546581904364217, "lo": -0.0023559974532814517, "hi": -0.0009296770113943143, "abs": 0.6638030790570798}}, {"name": "RankMixer：token mixing + 每 token 前馈层", "group": "token 主干，对 MLP 基线", "click": {"d": 0.0013844683528479007, "lo": 0.0009023168721280474, "hi": 0.0019271372054244552, "abs": 0.62965365258155}, "lv": {"d": 0.0009147598777031223, "lo": 0.00025739272758888596, "hi": 0.0016049014615512089, "abs": 0.6663724961362202}}, {"name": "token 之间不交换，输出展平", "group": "token 主干，对 MLP 基线", "click": {"d": 0.0017632956211177948, "lo": 0.0010951921407400928, "hi": 0.0024671576348206064, "abs": 0.6300324798891489}, "lv": {"d": 0.0029822459965424177, "lo": 0.00210998523762539, "hi": 0.0038851597912445, "abs": 0.6684399820094548}}, {"name": "并联：MLP 底座 + RankMixer", "group": "token 主干，对 MLP 基线", "click": {"d": 0.002111994724810923, "lo": 0.001600564266481392, "hi": 0.002677915791609263, "abs": 0.6303811797453355}, "lv": {"d": 0.0009762941454263533, "lo": 0.0002794758595144685, "hi": 0.0017376451434551006, "abs": 0.6664340304885629}}, {"name": "DIN + user_id 门", "group": "叠到序列模型上，对同序列的 MLP 主干", "click": {"d": -9.558789218282089e-05, "lo": -0.0004673255202322155, "hi": 0.000293466444777141, "abs": 0.6316173650773024}, "lv": {"d": -0.0005784167864327117, "lo": -0.0010837069953432497, "hi": -0.00010785927189289389, "abs": 0.6693820362545676}}, {"name": "DIN + RankMixer（取平均）", "group": "叠到序列模型上，对同序列的 MLP 主干", "click": {"d": -0.0037104231780805655, "lo": -0.004379795976953455, "hi": -0.0030056583960198884, "abs": 0.6280025295957566}, "lv": {"d": -0.004931240199915819, "lo": -0.005940529063457487, "hi": -0.0039875096210827765, "abs": 0.6650292127642965}}, {"name": "DIN + RankMixer（展平）", "group": "叠到序列模型上，对同序列的 MLP 主干", "click": {"d": -0.0008495797831570164, "lo": -0.0014517419810430136, "hi": -0.00022148123048851772, "abs": 0.630863373159786}, "lv": {"d": -0.0016117685236369363, "lo": -0.002488010000894769, "hi": -0.0007994033188607054, "abs": 0.6683486847189721}}, {"name": "early fusion + RankMixer（展平）", "group": "叠到序列模型上，对同序列的 MLP 主干", "click": {"d": -0.0001389118006691157, "lo": -0.0007059756516899484, "hi": 0.00043009504354227647, "abs": 0.63402214306444}, "lv": {"d": -0.0012646762931274767, "lo": -0.0020659734287667643, "hi": -0.00048128958445758886, "abs": 0.6700903441671953}}]}, "probe": {"sub": "valid，种子 0；8 个 token × 128 维，2 层，取平均；灰带是 MLP 基线 3 个种子的均值 ± 1 个标准差", "rows": [{"name": "RankMixer：token mixing + 每 token 前馈层", "v": 0.6317419492500037, "lv": 0.6700814112168605, "cost": "1.4×"}, {"name": "token mixing + 共享前馈层", "v": 0.6303719837292044, "lv": 0.6670749211552167, "cost": "1.2×"}, {"name": "自注意力 + 每 token 前馈层", "v": 0.6293718474178056, "lv": 0.6682973629296366, "cost": "3.7×"}, {"name": "自注意力 + 共享前馈层（普通 Transformer）", "v": 0.6288091209780561, "lv": 0.6674178424255411, "cost": "3.6×"}, {"name": "不交换 + 每 token 前馈层", "v": 0.6303966907300105, "lv": 0.670946703769883, "cost": "1.8×"}, {"name": "不交换 + 共享前馈层", "v": 0.6289762039145796, "lv": 0.6687820025314376, "cost": "1.7×"}], "ref": {"mean": 0.6308959686154317, "sd": 0.000650113590453847}}};
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const fmt = (v, d = 4, sign = false) => (sign && v > 0 ? "+" : "") + v.toFixed(d);
+function tipFor(host) {
+  const t = document.createElement("div"); t.className = "tip"; t.hidden = true; host.appendChild(t);
+  return { show(lines, x, y) { t.replaceChildren(); lines.forEach(([b, s]) => { const r = document.createElement("div"); const bb = document.createElement("b"); bb.textContent = b; r.append(bb, " " + s); t.appendChild(r); });
+             t.hidden = false; const w = host.clientWidth; t.style.left = Math.max(0, Math.min(x + 12, w - t.offsetWidth - 4)) + "px"; t.style.top = Math.max(0, y - t.offsetHeight - 10) + "px"; },
+           hide() { t.hidden = true; } };
+}
+function hover(node, host, tip, lines) {
+  const at = ev => { const r = host.getBoundingClientRect(); const b = node.getBoundingClientRect(); tip.show(lines, (ev.clientX ?? b.left + b.width / 2) - r.left, (ev.clientY ?? b.top) - r.top); };
+  node.setAttribute("tabindex", "0"); node.addEventListener("pointermove", at); node.addEventListener("pointerleave", () => tip.hide());
+  node.addEventListener("focus", at); node.addEventListener("blur", () => tip.hide());
+}
+function table(host, head, rows) {
+  const t = document.createElement("table"); const tr = t.insertRow(); head.forEach(h => { const th = document.createElement("th"); th.textContent = h; tr.appendChild(th); });
+  rows.forEach(r => { const row = t.insertRow(); r.forEach(c => { row.insertCell().textContent = c; }); }); host.replaceChildren(t);
+}
+function press(ids, on) { ids.forEach(id => document.getElementById(id).setAttribute("aria-pressed", String(id === on))); }
+
+// A: paired difference to the base of each row's group, dot with a 95% interval; a group label starts every group
+function drawA(key) {
+  const host = document.getElementById("chart-a"); host.replaceChildren();
+  const rows = DATA.gauc.rows, W = 760, L = 286, R = 96, rowH = 32, gapH = 26, top = 26;
+  let groups = 0, last = null; rows.forEach(r => { if (r.group !== last) { groups++; last = r.group; } });
+  const H = top + rows.length * rowH + groups * gapH + 30;
+  const lo = Math.min(-0.002, ...rows.map(r => r[key].lo)), hi = Math.max(0.002, ...rows.map(r => r[key].hi));
+  const pad = (hi - lo) * 0.08, x = v => L + (v - (lo - pad)) / (hi - lo + 2 * pad) * (W - L - R);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "各变体相对所在组基线的 GAUC 差值与 95% 区间" });
+  const step = (hi - lo) > 0.012 ? 0.004 : 0.002; for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) {
+    svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, 3, true))); }
+  svg.append(el("line", { class: "axis", x1: x(0), x2: x(0), y1: top - 10, y2: H - 26 }), el("text", { x: x(0), y: top - 14, "text-anchor": "middle" }, "基线"));
+  const tip = tipFor(host); let y0 = top; last = null;
+  rows.forEach(r => {
+    if (r.group !== last) { last = r.group; svg.append(el("text", { x: 0, y: y0 + 17, style: "font-weight:500" }, r.group)); y0 += gapH; }
+    const y = y0 + rowH / 2, d = r[key], g = el("g"); y0 += rowH;
+    g.append(el("text", { class: "lab", x: 10, y: y + 4 }, r.name), el("line", { x1: x(d.lo), x2: x(d.hi), y1: y, y2: y, stroke: "var(--s1)", "stroke-width": 2, "stroke-linecap": "round" }),
+      el("circle", { cx: x(d.d), cy: y, r: 5.5, fill: "var(--s1)", stroke: "var(--panel)", "stroke-width": 2 }), el("text", { class: "val", x: W - R + 10, y: y + 4 }, fmt(d.d, 4, true)),
+      el("rect", { x: L, y: y - rowH / 2, width: W - L, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, [[fmt(d.d, 4, true), `[${fmt(d.lo, 4, true)}, ${fmt(d.hi, 4, true)}]`], [fmt(d.abs, 4), r.name]]); svg.append(g); });
+  host.append(svg);
+  table(document.getElementById("table-a"), ["变体", "对照基线", "点击 GAUC", "Δ 点击 [95% 区间]", "长观看 GAUC", "Δ 长观看 [95% 区间]"],
+    rows.map(r => [r.name, r.group, fmt(r.click.abs), `${fmt(r.click.d, 4, true)} [${fmt(r.click.lo, 4, true)}, ${fmt(r.click.hi, 4, true)}]`, fmt(r.lv.abs), `${fmt(r.lv.d, 4, true)} [${fmt(r.lv.lo, 4, true)}, ${fmt(r.lv.hi, 4, true)}]`]));
+}
+// B: single-seed probe values against the baseline's seed mean, with a band of +- one seed standard deviation
+function drawB() {
+  const host = document.getElementById("chart-b"); host.replaceChildren();
+  const rows = DATA.probe.rows, ref = DATA.probe.ref, W = 760, L = 286, R = 96, rowH = 32, top = 30, H = top + rows.length * rowH + 30;
+  const lo = Math.min(ref.mean - 2 * ref.sd, ...rows.map(r => r.v)), hi = Math.max(ref.mean + 2 * ref.sd, ...rows.map(r => r.v));
+  const pad = (hi - lo) * 0.1, x = v => L + (v - (lo - pad)) / (hi - lo + 2 * pad) * (W - L - R);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "探路变体的 valid 随机曝光点击 GAUC，与 MLP 基线的种子均值和波动范围对比" });
+  const step = (hi - lo) > 0.012 ? 0.004 : (hi - lo) > 0.006 ? 0.002 : 0.001; for (let v = Math.ceil((lo - pad) / step) * step; v <= hi + pad; v += step) {
+    svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, 3))); }
+  svg.append(el("rect", { x: x(ref.mean - ref.sd), y: top - 6, width: x(ref.mean + ref.sd) - x(ref.mean - ref.sd), height: H - 20 - top, fill: "var(--soft)" }),
+    el("line", { class: "axis", x1: x(ref.mean), x2: x(ref.mean), y1: top - 10, y2: H - 26, style: "stroke:var(--fg)" }), el("text", { x: x(ref.mean), y: top - 14, "text-anchor": "middle" }, "MLP 基线（3 个种子的均值 ± 标准差）"));
+  const tip = tipFor(host);
+  rows.forEach((r, k) => { const y = top + k * rowH + rowH / 2, g = el("g");
+    g.append(el("text", { class: "lab", x: 0, y: y + 4 }, r.name), el("line", { x1: x(ref.mean), x2: x(r.v), y1: y, y2: y, stroke: "var(--s1-soft)", "stroke-width": 2 }),
+      el("circle", { cx: x(r.v), cy: y, r: 5.5, fill: "var(--s1)", stroke: "var(--panel)", "stroke-width": 2 }), el("text", { class: "val", x: W - R + 10, y: y + 4 }, fmt(r.v)),
+      el("rect", { x: L, y: y - rowH / 2, width: W - L, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, [[fmt(r.v), "valid rand 点击 GAUC"], [fmt(r.v - ref.mean, 4, true), "对基线均值"], [r.cost, "训练时间（基线 = 1）"]]); svg.append(g); });
+  host.append(svg);
+  table(document.getElementById("table-b"), ["变体", "valid rand 点击 GAUC", "对基线均值", "valid rand 长观看 GAUC", "训练时间（基线 = 1）"],
+    rows.map(r => [r.name, fmt(r.v), fmt(r.v - ref.mean, 4, true), fmt(r.lv), r.cost]));
+}
+function toggleTable(btn, chart, tab) { const b = document.getElementById(btn); b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", String(on)); document.getElementById(chart).hidden = on; document.getElementById(tab).hidden = !on; }); }
+document.getElementById("a-sub").textContent = DATA.gauc.sub; document.getElementById("b-sub").textContent = DATA.probe.sub;
+let aKey = "click"; drawA(aKey); drawB();
+["a-click", "a-lv"].forEach(id => document.getElementById(id).addEventListener("click", () => { aKey = id.slice(2); press(["a-click", "a-lv"], id); drawA(aKey); }));
+toggleTable("a-tab", "chart-a", "table-a"); toggleTable("b-tab", "chart-b", "table-b");
+</script>
+</body>
+</html>

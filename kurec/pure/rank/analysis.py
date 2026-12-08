@@ -66,3 +66,12 @@ def attention_profile(w: np.ndarray, mask: np.ndarray, groups: dict[str, np.ndar
         out[name] = {int(v): float(rel[mask & (codes == v)].mean()) for v in vals}
         out[f"{name}_n"] = {int(v): int((mask & (codes == v)).sum()) for v in vals}
     return out
+
+
+def gate_summary(g: np.ndarray) -> dict:
+    """How far LHUC gates g [rows, units] move from 1. across_rows: the mean over units of the standard deviation
+    across rows, i.e. how much a gate depends on its context; across_units: the standard deviation of the per-unit
+    means, a fixed rescaling of units that the next layer's weights could absorb. q01 / q50 / q99 over all entries."""
+    q = np.quantile(g, [0.01, 0.5, 0.99], method="nearest")
+    return {"mean": float(g.mean()), "across_rows": float(g.std(0).mean()), "across_units": float(g.mean(0).std()),
+            "q01": float(q[0]), "q50": float(q[1]), "q99": float(q[2])}

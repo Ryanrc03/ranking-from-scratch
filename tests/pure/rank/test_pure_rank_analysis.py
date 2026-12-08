@@ -52,3 +52,13 @@ def test_attention_profile_is_the_share_relative_to_uniform():
     assert p["rank"][:3] == pytest.approx([1.25, 1.0, 0.5])
     assert p["fb"] == pytest.approx({0: 0.75, 1: 1.5, 2: 1.0}) and p["fb_n"] == {0: 2, 1: 1, 2: 1}
     assert p["same_tag"] == pytest.approx({0: (1.0 + 0.5 + 1.0) / 3, 1: 1.5})
+
+
+def test_gate_summary_separates_variation_across_rows_from_fixed_rescaling():
+    from kurec.pure.rank.analysis import gate_summary
+    fixed = np.tile(np.array([0.5, 1.0, 1.5]), (4, 1))  # every unit has its own constant gate: nothing depends on the row
+    s = gate_summary(fixed)
+    assert s["mean"] == 1.0 and s["across_rows"] == 0.0 and np.isclose(s["across_units"], np.std([0.5, 1.0, 1.5]))
+    moving = np.array([[0.5, 0.5], [1.5, 1.5]])  # the same for every unit, different per row
+    s = gate_summary(moving)
+    assert s["across_rows"] == 0.5 and s["across_units"] == 0.0 and (s["q01"], s["q99"]) == (0.5, 1.5)

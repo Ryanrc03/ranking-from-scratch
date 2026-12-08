@@ -1,0 +1,5 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h4_pt4", "sid": "cfbp_2x256", "protos_tie": 4, "protos_mask": false},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h4_cfa256_pt1", "sid": "cfa_2x256", "protos_tie": 1, "protos_mask": false},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "h4_pt8", "sid": "cfbp_2x256", "protos_tie": 8, "protos_mask": false}
+]

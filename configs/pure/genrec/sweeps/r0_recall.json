@@ -1,0 +1,35 @@
+[
+ {
+  "name": "r0_id",
+  "sid": "pure_text64b_3x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id"
+ },
+ {
+  "name": "r0_text_sid",
+  "sid": "pure_text64b_3x256"
+ },
+ {
+  "name": "r0_text_sidin",
+  "sid": "pure_text64b_3x256",
+  "item_in": [
+   "sid"
+  ],
+  "out": "id"
+ },
+ {
+  "name": "r0_text_idsid",
+  "sid": "pure_text64b_3x256",
+  "item_in": [
+   "id",
+   "sid"
+  ],
+  "out": "id"
+ },
+ {
+  "name": "r0_random_sid",
+  "sid": "pure_random_3x256"
+ }
+]

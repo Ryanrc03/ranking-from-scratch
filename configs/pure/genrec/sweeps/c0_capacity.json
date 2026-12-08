@@ -1,0 +1,31 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "c0_d128",
+  "sid": "text64_3x256",
+  "dim": 128
+ },
+ {
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "c0_notime_len50",
+  "sid": "text64_3x256",
+  "pos": "abs",
+  "rope": [],
+  "max_len": 50
+ }
+]
