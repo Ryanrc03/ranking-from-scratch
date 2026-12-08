@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KuaiRand 两级生成</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column (max 1080px); figures are panels that scroll sideways on phones; every chart has a table twin. */
+  :root {
+    --bg: #f6f7f4; --fg: #1d2426; --muted: #5d6a6e; --line: #c9d0cc; --panel: #ffffff; --accent: #b8541c; --soft: #eef0ec;
+    --c-text: #2a78d6; --c-cf: #eb6834; --c-rand: #4f55c4; --c-leaf: #3d7a3a; --c-pub: #5d6a6e; --grid: #e1e0d9; --axis: #c3c2b7;
+    --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a; --soft: #262d31;
+      --c-text: #3987e5; --c-cf: #d95926; --c-rand: #8f94ea; --c-leaf: #4a9a48; --c-pub: #9aa6aa; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15191b; --fg: #e4e8e6; --muted: #9aa6aa; --line: #38424a; --panel: #1d2326; --accent: #e5905a; --soft: #262d31;
+    --c-text: #3987e5; --c-cf: #d95926; --c-rand: #8f94ea; --c-leaf: #4a9a48; --c-pub: #9aa6aa; --grid: #2c3438; --axis: #47525a; color-scheme: dark;
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-block: 36px 64px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 0; padding-top: 8px; border-top: 2px solid var(--fg); text-wrap: balance; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 0; max-width: 46em; }
+  .lede { color: var(--muted); }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: .9em; background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+  .sec { display: flex; flex-direction: column; gap: 14px; }
+  .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .findings > div { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .findings b { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+  .findings span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  figure .scroll { overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; }
+  figure .scroll svg.wide { min-width: 760px; }
+  figcaption { color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 60em; }
+  figcaption b { color: var(--fg); font-weight: 500; }
+  .dg text { font-family: var(--font-body); font-size: 12.5px; fill: currentColor; }
+  .dg .mono { font-family: var(--font-mono); font-size: 11.5px; }
+  .dg .mut { fill: var(--muted); }
+  .dg .box { fill: var(--panel); stroke: currentColor; stroke-width: 1; }
+  .dg .alt { fill: var(--soft); stroke: var(--line); stroke-width: 1; }
+  .dg .hot { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+  .dg .ln { stroke: currentColor; stroke-width: 1.2; fill: none; }
+  .dg .acc { fill: var(--accent); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  .head .sub { color: var(--muted); font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctl button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  .ctl button[aria-pressed="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+  .ctl button:focus-visible, .chart [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .chart { position: relative; }
+  .chart text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+  .chart .lab { fill: var(--fg); }
+  .chart .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11.5px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 4px; max-width: 260px; z-index: 2; }
+  .tip b { font-family: var(--font-mono); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 500; }
+  td.l, th.l { text-align: left; white-space: normal; }
+  .tablewrap { overflow-x: auto; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .three > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .foot { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  .findings b small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .dg .seen { fill: var(--soft); stroke: var(--line); stroke-width: 1; }
+  .dg .live { fill: var(--c-leaf); }
+  .dg .hotitem { fill: var(--c-cf); }
+  .dg .cross { stroke: var(--muted); stroke-width: 1.4; }
+  .dg .good { fill: var(--panel); stroke: var(--c-leaf); stroke-width: 2; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .cols > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .note { color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="sec">
+    <div class="eyebrow">KUAIRAND-PURE · 生成式推荐 第二轮 · 2026-12-07</div>
+    <h1>两级生成（先选簇、再选视频）追上了同输入的 ID 模型</h1>
+    <p class="lede">第一轮里，生成式检索在公开 next-item 基准上比同骨架的 ID 模型低 18–33%。这一轮只换输出端的三处：叶子向量与输入的 ID 表共用、叶子层屏蔽看过的视频、簇的分数由簇内未看过的成员一起决定。骨架、输入、训练协议都与 ID 模型相同。test 上三档输入里两档略高于 ID 模型，一档持平。它不比全量 softmax 便宜：追平的配置点积数更多，推理时能省下来的部分，一张热门视频的名单同样能省。</p>
+    <div class="findings"><div><b>+0.0019 / +0.0023 / +0.0009</b><span>三档输入（A / B / C）上，两级生成对同输入 ID 模型的 test NDCG@10 配对差，3 个种子。A、B 的 95% 区间不含 0，C 的含 0。第一轮最好的生成式模型在 A 档是 −0.0143</span></div><div><b>+0.117 → +0.006</b><span>选簇这一步，树头在“用户没碰过的簇”上比同一主干上的全量头差多少（负对数似然）。左边是簇只有自己的向量，右边是簇内未看过的成员一起发言。差距只在这一处</span></div><div><b>123% → 40%</b><span>输出端的点积数占全量 softmax 的比例。追平的配置比全量 softmax 还贵；推理时两遍选簇能降到 40%，A 档结果不变。但这不是树带来的：同一个模型的全量头只给曝光最多的 40% 的视频打分，同样只丢 0.0002</span></div><div><b>10.2 秒 对 5.1 秒</b><span>A 档每轮训练的时间，定稿的两级生成对 ID 模型。两遍选簇只省推理：训练时每个位置仍然要让全部成员发言</span></div></div>
+  </header>
+
+  <section class="sec">
+    <h2>模型：先选簇，再选簇里的视频</h2>
+    <p>ID 模型的输出是全量 softmax：状态 <code>u</code> 与 7,550 个视频向量各做一次点积。两级生成把它拆成两步：先在 256 个簇里选一个，再在这个簇的约 30 个视频里选一个，两步的概率相乘就是这个视频的概率。簇是在 ID 模型的物品向量上做均衡 k-means 得到的，训练中固定不变；簇内按训练集里的曝光次数从多到少编号。</p>
+    <figure>
+      <div class="scroll">
+      <svg class="dg wide" viewBox="0 0 960 470" role="img" aria-label="结构图：用户历史的视频 ID 和时间进入与 ID 模型相同的因果 Transformer，得到状态 u；第一步在 256 个簇里选一个，第二步在这个簇的约 30 个视频里选一个。下半部分比较一个簇的分数的三种算法：只用簇自己的向量；加上簇内全部成员的分数；只加上用户还没看过的成员的分数。">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="0" y="16" style="font-weight:500">① 一次请求：两步生成下一个视频</text>
+        <rect class="alt" x="0" y="30" width="170" height="78" rx="4"/><text x="12" y="50" class="mut">用户历史（最多 200 条）</text><text x="12" y="71">视频 ID + 曝光时间</text><text x="12" y="92" class="mut" style="font-size:11.5px">B / C 档再加请求的上下文</text>
+        <path class="ln" d="M170 69H196" marker-end="url(#ar)"/>
+        <rect class="box" x="198" y="36" width="150" height="66" rx="4"/><text x="273" y="60" text-anchor="middle">因果 Transformer</text><text x="273" y="78" text-anchor="middle" class="mut" style="font-size:11.5px">2 层 64 维，</text><text x="273" y="93" text-anchor="middle" class="mut" style="font-size:11.5px">与 ID 模型同一个骨架</text>
+        <path class="ln" d="M348 69H374" marker-end="url(#ar)"/>
+        <rect class="alt" x="376" y="50" width="56" height="38" rx="4"/><text x="404" y="74" text-anchor="middle" class="mono">状态 u</text>
+        <path class="ln" d="M432 69H458" marker-end="url(#ar)"/>
+        <rect class="hot" x="460" y="30" width="170" height="78" rx="4"/><text x="472" y="50">第 1 步：选簇</text><text x="472" y="70" class="mono mut">256 选 1</text><text x="472" y="90" class="mut" style="font-size:11.5px">簇的分数怎么算，见 ②</text>
+        <path class="ln" d="M630 69H656" marker-end="url(#ar)"/>
+        <rect class="hot" x="658" y="30" width="180" height="78" rx="4"/><text x="670" y="50">第 2 步：选簇里的视频</text><text x="670" y="70" class="mono mut">约 30 选 1</text><text x="670" y="90" class="mut" style="font-size:11.5px">u 加上所选簇的向量再打分</text>
+        <path class="ln" d="M838 69H864" marker-end="url(#ar)"/>
+        <rect class="alt" x="866" y="44" width="94" height="50" rx="4"/><text x="913" y="66" text-anchor="middle">下一个视频</text><text x="913" y="83" text-anchor="middle" class="mut" style="font-size:11.5px">beam 宽度 50</text>
+        <text x="0" y="134" class="mut" style="font-size:12px">改动 ①：第 2 步给视频打分用的向量，就是输入端的那张 ID 表（不另设叶子表）。　改动 ②：用户看过的视频不参加第 2 步的归一化，训练和评测一致。</text>
+
+        <text x="0" y="176" style="font-weight:500">② 一个簇的分数怎么算（改动 ③）</text>
+        <g transform="translate(0,190)">
+          <rect class="box" x="0" y="0" width="300" height="270" rx="4"/>
+          <text x="14" y="24" style="font-weight:500">只用簇自己的向量</text><text x="14" y="43" class="mut" style="font-size:11.5px">语义 ID 的标准做法，也是第一轮的做法</text>
+          <rect class="alt" x="14" y="56" width="272" height="86" rx="4"/>
+          <circle class="seen" cx="50" cy="86" r="13"/><circle class="seen" cx="92" cy="86" r="9"/><circle class="seen" cx="126" cy="86" r="6"/><circle class="seen" cx="152" cy="86" r="6"/><circle class="seen" cx="178" cy="86" r="5"/><circle class="seen" cx="202" cy="86" r="5"/><circle class="seen" cx="226" cy="86" r="4"/><circle class="seen" cx="248" cy="86" r="4"/><circle class="seen" cx="268" cy="86" r="4"/>
+          <rect class="hot" x="96" y="108" width="108" height="26" rx="13"/><text x="150" y="126" text-anchor="middle" class="mono">簇向量 v</text>
+          <text x="14" y="166" class="mono">分数 = z · v</text>
+          <text x="14" y="190" class="mut" style="font-size:12px">一个向量要概括 30 个视频各自和</text><text x="14" y="207" class="mut" style="font-size:12px">这位用户有多合，也不知道其中哪些</text><text x="14" y="224" class="mut" style="font-size:12px">已经被看过。</text>
+          <text x="14" y="254" class="mono" id="dg-a">valid NDCG@10 0.0835</text>
+        </g>
+        <g transform="translate(330,190)">
+          <rect class="box" x="0" y="0" width="300" height="270" rx="4"/>
+          <text x="14" y="24" style="font-weight:500">加上成员的分数，不管看没看过</text><text x="14" y="43" class="mut" style="font-size:11.5px">簇内每个视频用自己的 ID 向量各打一分</text>
+          <rect class="alt" x="14" y="56" width="272" height="86" rx="4"/>
+          <circle class="hotitem" cx="50" cy="86" r="13"/><circle class="hotitem" cx="92" cy="86" r="9"/><circle class="live" cx="126" cy="86" r="6"/><circle class="live" cx="152" cy="86" r="6"/><circle class="live" cx="178" cy="86" r="5"/><circle class="live" cx="202" cy="86" r="5"/><circle class="live" cx="226" cy="86" r="4"/><circle class="live" cx="248" cy="86" r="4"/><circle class="live" cx="268" cy="86" r="4"/>
+          <text x="50" y="118" text-anchor="middle" class="mut" style="font-size:11px">看过</text><text x="92" y="118" text-anchor="middle" class="mut" style="font-size:11px">看过</text>
+          <rect class="hot" x="150" y="108" width="108" height="26" rx="13"/><text x="204" y="126" text-anchor="middle" class="mono">簇向量 v</text>
+          <text x="14" y="166" class="mono">分数 = log( e^(z·v) + Σ e^(z·eᵢ) )</text>
+          <text x="14" y="190" class="mut" style="font-size:12px">看过的视频正是和当前状态最像的</text><text x="14" y="207" class="mut" style="font-size:12px">那几个：它们把票投给了一个已经</text><text x="14" y="224" class="mut" style="font-size:12px">没有它们可推的簇。</text>
+          <text x="14" y="254" class="mono">valid NDCG@10 0.0830</text>
+        </g>
+        <g transform="translate(660,190)">
+          <rect class="good" x="0" y="0" width="300" height="270" rx="4"/>
+          <text x="14" y="24" style="font-weight:500">只让没看过的成员发言</text><text x="14" y="43" class="mut" style="font-size:11.5px">定稿用的做法</text>
+          <rect class="alt" x="14" y="56" width="272" height="86" rx="4"/>
+          <circle class="seen" cx="50" cy="86" r="13"/><path class="cross" d="M41 77L59 95M59 77L41 95"/><circle class="seen" cx="92" cy="86" r="9"/><path class="cross" d="M86 80L98 92M98 80L86 92"/><circle class="live" cx="126" cy="86" r="6"/><circle class="live" cx="152" cy="86" r="6"/><circle class="live" cx="178" cy="86" r="5"/><circle class="live" cx="202" cy="86" r="5"/><circle class="live" cx="226" cy="86" r="4"/><circle class="live" cx="248" cy="86" r="4"/><circle class="live" cx="268" cy="86" r="4"/>
+          <rect class="hot" x="150" y="108" width="108" height="26" rx="13"/><text x="204" y="126" text-anchor="middle" class="mono">簇向量 v</text>
+          <text x="14" y="166" class="mono">分数 = log( e^(z·v) + Σ<tspan dy="4" style="font-size:9.5px">未看过</tspan><tspan dy="-4"> e^(z·eᵢ) )</tspan></text>
+          <text x="14" y="190" class="mut" style="font-size:12px">簇的分数 = 它还能推给这位用户的</text><text x="14" y="207" class="mut" style="font-size:12px">视频合起来有多合适。热门视频被</text><text x="14" y="224" class="mut" style="font-size:12px">看掉以后，簇的分数自动降下来。</text>
+          <text x="14" y="254" class="mono">valid NDCG@10 0.0876</text>
+        </g>
+      </svg>
+      </div>
+      <figcaption><b>读法。</b>下半部分的圆点是一个簇里的视频，越大表示曝光越多。灰色的不参与簇的分数，绿色的参与，橙色是用户已经看过却仍在发言的。每个面板最下面是同一套训练设置下的 valid NDCG@10，ID 模型是 0.0879。中间的面板说明为什么必须屏蔽：看过的视频正是与当前状态最相似的，它们把概率推向一个已经没有它们可推的簇。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>梯子：每一步值多少</h2>
+    <p>从第一轮的两级模型（比 ID 模型低 13%）到追平，分三步。每一步只改一处，和上一步在同一批用户上做配对比较。中间还试了五种“给选簇这一步更多容量或更多监督”的做法，都没有用。</p>
+    <figure>
+      <div class="head"><div><h3>A 档（只用视频 ID 和时间），valid，种子 0</h3><div class="sub">每个用户的倒数第二条曝光，对全部 7,550 个视频精确打分；单次评测的抽样误差约 ±0.001（NDCG@10）</div></div>
+        <div class="ctl" role="group" aria-label="指标"><button id="a-ndcg@10" aria-pressed="true">NDCG@10</button><button id="a-hr@10" aria-pressed="false">HR@10</button><button id="a-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--fg)"></i>ID 模型（参照）</span><span><i style="background:var(--c-pub)"></i>第一轮</span><span><i style="background:var(--c-cf)"></i>采用的改动</span><span><i style="background:var(--c-rand)"></i>试过、没有用</span><span><i style="background:var(--c-leaf)"></i>定稿</span></div>
+      <div class="scroll"><div class="chart" id="chart-a" style="min-width:640px"></div></div><div class="tablewrap" id="table-a" hidden></div>
+      <figcaption><b>读法。</b>虚线是 ID 模型。① 补回一半多的差距：叶子向量不再只从“簇内 30 选 1”里拿梯度。② 自己只值 +0.0006，但它是 ③ 的前提。紫色的几行落在 ② 的噪声范围里（配对区间都含 0）：每簇多几个自由向量、簇级的全秩分类头、向全量头自蒸馏、让成员发言但不屏蔽看过的。③ 让全部未看过的成员发言后与 ID 模型的配对差是 −0.0004 [−0.0020, +0.0012]。切到“表格”可以看每一行的配对区间。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>差距在哪一步</h2>
+    <p>给 ② 的模型加一个辅助的全量 softmax 头，同一个骨架上就有两个头可以逐项比较。把目标的负对数似然拆成“选对簇”和“簇内选对视频”两项：簇内那一项两个头完全一样（2.270），差距全部在选簇。再按“用户的历史里有几个视频和目标在同一个簇”把目标分成三组。</p>
+    <figure>
+      <div class="head"><div><h3>“目标在哪个簇”这一步，树头比同一主干上的全量头差多少</h3><div class="sub">valid，种子 0；纵向三组按“用户历史里有几个视频和目标在同一个簇”分；数值是 −log p(目标所在的簇) 的差，正数表示树头更差</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="b-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--c-rand)"></i>簇只有自己的向量</span><span><i style="background:var(--c-leaf)"></i>未看过的成员发言</span></div>
+      <div class="scroll"><div class="chart" id="chart-b" style="min-width:640px"></div></div><div class="tablewrap" id="table-b" hidden></div>
+      <figcaption><b>读法。</b>只有簇向量时（紫色），树头在用户<b>没碰过的簇</b>上明显差（+0.117），在碰过两次以上的簇上反而更好：它知道用户喜欢哪些簇，不知道在没碰过的簇里现在哪个有值得推的视频。后者是物品级的信息，一个簇向量概括不了。让未看过的成员发言后（绿色），三组的差都回到 0 附近。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>计算量：追平的配置比全量 softmax 还贵；能省，但不是树的功劳</h2>
+    <p>追平 ID 模型的配置让全部成员发言，第 1 步要做 7,806 次点积，比全量 softmax 的 7,550 次还多。两种省法：训练和推理都只让每簇的前 m 个成员发言；或者照常用全部成员训练，推理时把选簇拆成两遍，先用簇向量和前 m 个成员粗筛出 C 个簇，再只对这 C 个簇用全部成员细算。图里另有一条对照线，它不需要树：同一个模型的全量头只给训练集里曝光最多的 N 个视频打分。</p>
+    <figure>
+      <div class="head"><div><h3>输出端的点积数 对 精度</h3><div class="sub">A 档，valid，种子 0；横轴是每个请求在输出端做的点积数占全量 softmax（7,550 次）的比例，beam 宽度 50；两遍的点只画出纵轴范围内的，全部 25 组在表格里</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="e-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--c-rand)"></i>一遍：训练和推理都只让前 m 个成员发言</span><span><i style="background:var(--c-cf);border-radius:1px;transform:rotate(45deg)"></i>两遍：全部成员训练，推理时先用前 m 个粗筛、留 C 个簇</span><span><i style="background:var(--c-pub);border-radius:1px"></i>对照：同一个模型的全量头只给曝光最多的 N 个视频打分（不需要树）</span><span><i style="background:transparent;border:2px solid var(--fg);box-sizing:border-box"></i>ID 模型（全量 softmax）</span></div>
+      <div class="scroll"><div class="chart" id="chart-e" style="min-width:680px"></div></div><div class="tablewrap" id="table-e" hidden></div>
+      <figcaption><b>读法。</b>横轴 100% 就是全量 softmax 的点积数。紫色的线是第一种省法：16 个成员（77%）就与全部成员持平，再少就逐级掉。橙色的线是第二种里每个预算下最好的组合：前 4 个成员粗筛、留 32 个簇时是 40% 的点积数，NDCG@10 0.0878，与 ID 模型相同；同样的预算，两遍都在一遍的上方。灰色的线是对照，它不需要树：同一个模型的全量头只给训练集里曝光最多的 N 个视频打分。它在 40% 时是 0.0868，只比自己看全部视频时（0.0870）低 0.0002；预算在 29% 以下时不低于两遍选簇，23% 时高 0.0025。橙线比灰线高出的约 0.001 是树头与全量头本来的差，不省的时候就有。所以“能省到 40%”说的是这份数据的目标集中在热门视频上（最热的 40% 占训练曝光的 90%），不是两级结构比全量 softmax 便宜。训练的代价哪一种都没有省。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>树怎么建还重要吗</h2>
+    <p>前面用的都是同一棵树：协同向量上的 256 个均衡簇。这里只换树：谁和谁分在一起（协同向量、文本向量、随机分组），以及分多少个簇（64、256、1024）。每一种都跑两个版本，“簇只有自己的向量”和“全部未看过的成员发言”。</p>
+    <figure>
+      <div class="head"><div><h3>簇的来源、簇数和宽度</h3><div class="sub">A 档，valid，种子 0；NDCG@10</div></div>
+        <div class="ctl" role="group" aria-label="视图"><button id="c-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--c-rand)"></i>簇只有自己的向量</span><span><i style="background:var(--c-leaf)"></i>未看过的成员发言</span></div>
+      <div id="chart-c-wrap" class="cols">
+        <div><h3>簇的来源</h3><div class="note">同样 256 个等大的簇，怎么分的不同</div><div class="chart" id="chart-c2"></div></div>
+        <div><h3>簇数和宽度</h3><div class="note">协同簇：64 × 118、256 × 30、1024 × 8 个视频</div><div class="chart" id="chart-c1"></div></div>
+      </div>
+      <div class="tablewrap" id="table-c" hidden></div>
+      <figcaption><b>读法。</b>竖的虚线是 ID 模型。簇只有自己的向量时，树很要紧：协同簇 0.0835，文本簇 0.0740，随机簇 0.0676；簇越多掉得越多（64 簇 0.0864，1024 簇 0.0752）。全部成员发言之后，这些差别几乎都没有了：文本簇 0.0879，随机簇 0.0863（再加上辅助头是 0.0890，与协同簇的 0.0882 没有差别），三种簇数在 0.0866–0.0876 之间。第 1 步对每个物品都做过点积之后，两级生成更接近把全量 softmax 拆成“选簇、再在簇内选”两步来算，怎么分组只决定怎么拆；追平靠的不是簇的语义。128 维没有收益（0.0869，28 轮就到顶）。</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2>定稿：三档输入，test，3 个种子</h2>
+    <p>定稿用重训协议：valid 选出轮数，把 valid 那一条并进训练集后从头重训同样的轮数，在每个用户的最后一条曝光上读一次，3 个种子。每一档的参照是输入完全相同的 ID 模型，配对差在 25,634 个用户上做 bootstrap。</p>
+    <figure>
+      <div class="head"><div><h3>生成式模型对同输入的 ID 模型</h3><div class="sub">每个用户的最后一条曝光，重训协议；点是 3 个种子的均值，横线是种子的最小到最大</div></div>
+        <div class="ctl" role="group" aria-label="指标"><button id="d-ndcg@10" aria-pressed="true">NDCG@10</button><button id="d-hr@10" aria-pressed="false">HR@10</button><button id="d-tab" aria-pressed="false">表格</button></div></div>
+      <div class="legend"><span><i style="background:var(--fg)"></i>ID 模型（全量 softmax）</span><span><i style="background:var(--c-leaf)"></i>两级生成</span><span><i style="background:var(--c-cf)"></i>两级生成，推理时两遍选簇</span><span><i style="background:var(--c-rand)"></i>对照和消融</span></div>
+      <div id="chart-d-wrap" class="cols">
+        <div><h3>A 档</h3><div class="note">视频 ID + 时间差</div><div class="chart" id="chart-d1"></div></div>
+        <div><h3>B 档</h3><div class="note">+ 请求时间的日历特征</div><div class="chart" id="chart-d2"></div></div>
+        <div><h3>C 档</h3><div class="note">+ 请求所在 tab、历史反馈</div><div class="chart" id="chart-d3"></div></div>
+      </div>
+      <div class="tablewrap" id="table-d" hidden></div>
+      <figcaption><b>读法。</b>每一档的第一行是同输入的 ID 模型。A、B 档两级生成的 NDCG@10 比它高 0.0019 和 0.0023，配对区间不含 0；C 档 +0.0009，区间含 0，只能说持平。“两遍选簇”是同一个模型只改推理：A 档用 40% 的点积数与不省时没有差别，B 档 40% 时低 0.0008、仍高于 ID 模型，C 档用 58% 时与 ID 模型持平。A 档多画了几行对照：ID 模型用同一个脚本重跑（+0.0003，不显著，对它的差是 +0.0016）；不加辅助头时与 ID 模型相同；只让前 4 个成员发言低 0.0014；簇只有自己的向量低 0.0035；“查询不看簇”是把第 2 步里“以所选的簇为条件”去掉后重训，结果与定稿相同，说明增益不靠这一项。B、C 档也画了不加辅助头的一行：B 档与 ID 模型相同（+0.0002），辅助头值 0.0021；C 档不加辅助头就是 0.1162（只有 2 个种子），辅助头没有作用。三档合起来看，追平靠的是输出端的三处改动，A、B 档高出的千分之二靠的是辅助头。切到“表格”可以看每一行的配对区间。</figcaption>
+    </figure>
+  </section>
+
+  <p class="foot">数据：KuaiRand-Pure 的公开 next-item 基准（7,550 个视频，25,634 个用户，留一法）。valid 是每个用户的倒数第二条，test 是最后一条；定稿用重训协议（valid 选出轮数后并入 valid 那一条重训，3 个种子）。配对差是同一批用户上的 bootstrap，95% 区间。完整的表、失败的做法和代码导读见 docs/GENREC2_ARCH.zh-CN.md。</p>
+</div>
+<script>
+const DATA = {"ladder": [{"name": "ID 模型：全量 softmax", "run": "b0_id_id", "kind": "id", "note": "参照", "hr@10": 0.16540532105796987, "ndcg@10": 0.08792102546392175, "paired": "—"}, {"name": "第一轮：3 级共享码（协同 SID）", "run": "a0_cf", "kind": "old", "note": "纯生成式", "hr@10": 0.1312709682452992, "ndcg@10": 0.0683500096808393, "paired": "-0.0196 [-0.0220, -0.0173]"}, {"name": "第一轮：簇 → 视频，视频另有一张叶子表", "run": "d1_id_leaf2_cf", "kind": "old", "note": "两级", "hr@10": 0.1436373566357182, "ndcg@10": 0.07613397245458751, "paired": "-0.0118 [-0.0139, -0.0097]"}, {"name": "① 叶子表与输入 ID 表共用", "run": "h1_tie", "kind": "keep", "note": "", "hr@10": 0.15690099087149878, "ndcg@10": 0.0828062774208088, "paired": "-0.0051 [-0.0070, -0.0033]"}, {"name": "② + 第 2 步不让看过的视频参加", "run": "h1_tie_mask", "kind": "keep", "note": "簇只有自己的向量", "hr@10": 0.1592416322072248, "ndcg@10": 0.08345339168829276, "paired": "-0.0045 [-0.0063, -0.0027]"}, {"name": "　② + 每簇 4 个自由向量", "run": "h1_tie_mask_p4", "kind": "miss", "note": "", "hr@10": 0.15729109776078645, "ndcg@10": 0.08225535089061992, "paired": "-0.0057 [-0.0074, -0.0039]"}, {"name": "　② + 簇级全秩分类头", "run": "h13_cls", "kind": "miss", "note": "", "hr@10": 0.1589685573847234, "ndcg@10": 0.08305831851917794, "paired": "-0.0049 [-0.0067, -0.0031]"}, {"name": "　② + 向全量头自蒸馏", "run": "h1_tie_mask_kd", "kind": "miss", "note": "", "hr@10": 0.15951470702972614, "ndcg@10": 0.08385693141914591, "paired": "-0.0041 [-0.0057, -0.0025]"}, {"name": "　② + 全部成员发言，不管看没看过", "run": "h12_pt30_nomask", "kind": "miss", "note": "", "hr@10": 0.15822735429507684, "ndcg@10": 0.08296943203905684, "paired": "-0.0050 [-0.0068, -0.0031]"}, {"name": "③ + 前 4 个未看过的成员发言", "run": "h7_pt4", "kind": "keep", "note": "", "hr@10": 0.1611921666536631, "ndcg@10": 0.0857056112949628, "paired": "-0.0022 [-0.0040, -0.0006]"}, {"name": "③ 全部未看过的成员发言", "run": "h7_pt30", "kind": "fin", "note": "", "hr@10": 0.16505422485761098, "ndcg@10": 0.08756058604334856, "paired": "-0.0004 [-0.0020, +0.0012]"}, {"name": "③ + 辅助全量头（定稿）", "run": "h7_pt30_aux", "kind": "fin", "note": "", "hr@10": 0.16641959897011782, "ndcg@10": 0.0882379386314329, "paired": "+0.0003 [-0.0013, +0.0019]"}], "node": [{"name": "没有", "share": 0.4638549307253464, "rows": [{"name": "簇只有自己的向量", "kind": "miss", "tree": 4.671607371186326, "flat": 4.554876195277479, "gap": 0.11673117590884718}, {"name": "未看过的成员发言", "kind": "fin", "tree": 4.566615887206834, "flat": 4.560132579770793, "gap": 0.006483307436041308}]}, {"name": "有 1 个", "share": 0.21752241238793807, "rows": [{"name": "簇只有自己的向量", "kind": "miss", "tree": 3.679788760184884, "flat": 3.6734040536631265, "gap": 0.00638470652175771}, {"name": "未看过的成员发言", "kind": "fin", "tree": 3.6568563763190407, "flat": 3.6643264913500895, "gap": -0.007470115031048774}]}, {"name": "有 2 个以上", "share": 0.3186226568867156, "rows": [{"name": "簇只有自己的向量", "kind": "miss", "tree": 3.174014026169765, "flat": 3.265821592172617, "gap": -0.09180756600285189}, {"name": "未看过的成员发言", "kind": "fin", "tree": 3.226954754691155, "flat": 3.2509718022393455, "gap": -0.02401704754819045}]}], "cost": {"flat": 7550, "id": {"hr@10": 0.16540532105796987, "ndcg@10": 0.08792102546392175}, "onepass": [{"name": "只有簇向量（②）", "label": "只有簇向量", "run": "h1_tie_mask", "m": 0, "dot": 1731, "hr@10": 0.1592416322072248, "ndcg@10": 0.08345339168829276, "lx": 0, "ly": 20, "anchor": "middle"}, {"name": "前 4 个成员", "label": "前 4 个", "run": "h7_pt4", "m": 4, "dot": 2755, "hr@10": 0.1611921666536631, "ndcg@10": 0.0857056112949628, "lx": 0, "ly": 20, "anchor": "middle"}, {"name": "前 8 个成员", "label": "前 8 个", "run": "h8_pt8", "m": 8, "dot": 3779, "hr@10": 0.16228446594366858, "ndcg@10": 0.08652568092528329, "lx": 0, "ly": 20, "anchor": "middle"}, {"name": "前 16 个成员", "label": "前 16 个", "run": "h8_pt16", "m": 16, "dot": 5827, "hr@10": 0.16673168448154793, "ndcg@10": 0.08765016179848693, "lx": 0, "ly": 20, "anchor": "middle"}, {"name": "全部成员（③）", "label": "全部成员", "run": "h7_pt30", "m": 30, "dot": 9281, "hr@10": 0.16505422485761098, "ndcg@10": 0.08756058604334856, "lx": 0, "ly": 20, "anchor": "middle"}], "twopass": [{"name": "只用簇向量粗筛，留 8 个簇", "first": 0, "keep": 8, "dot": 728, "hr@10": 0.12292268081454319, "ndcg@10": 0.06756866836255038, "kept": 0.49824232481837355, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 1 个成员粗筛，留 8 个簇", "first": 1, "keep": 8, "dot": 976, "hr@10": 0.13583521884996488, "ndcg@10": 0.07326704016678035, "kept": 0.6001874853527068, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "只用簇向量粗筛，留 16 个簇", "first": 0, "keep": 16, "dot": 1200, "hr@10": 0.14426152765857844, "ndcg@10": 0.0777771551054835, "kept": 0.6899460979610967, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 2 个成员粗筛，留 8 个簇", "first": 2, "keep": 8, "dot": 1224, "hr@10": 0.1468752438168058, "ndcg@10": 0.07944951032792369, "kept": 0.7002577923599719, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 1 个成员粗筛，留 16 个簇", "first": 1, "keep": 16, "dot": 1440, "hr@10": 0.15062026995396738, "ndcg@10": 0.08061562288629234, "kept": 0.7642371689711741, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 2 个成员粗筛，留 16 个簇", "first": 2, "keep": 16, "dot": 1680, "hr@10": 0.15721307638292892, "ndcg@10": 0.0841567743330637, "kept": 0.843215373798922, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 4 个成员粗筛，留 8 个簇", "first": 4, "keep": 8, "dot": 1720, "hr@10": 0.15518452055863308, "ndcg@10": 0.08321436724162636, "kept": 0.7879071947504102, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "只用簇向量粗筛，留 32 个簇", "first": 0, "keep": 32, "dot": 2144, "hr@10": 0.15592572364827964, "ndcg@10": 0.08280420304056246, "kept": 0.8329036794000468, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 4 个成员粗筛，留 16 个簇", "first": 4, "keep": 16, "dot": 2160, "hr@10": 0.1617773269875946, "ndcg@10": 0.08611896648326228, "kept": 0.905319896883056, "front": true, "label": "前 4 个，留 16", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 1 个成员粗筛，留 32 个簇", "first": 1, "keep": 32, "dot": 2368, "hr@10": 0.16013887805258642, "ndcg@10": 0.08526483047521753, "kept": 0.9018045465198031, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 2 个成员粗筛，留 32 个簇", "first": 2, "keep": 32, "dot": 2592, "hr@10": 0.16345478661153157, "ndcg@10": 0.08690537439133554, "kept": 0.943285680806187, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 8 个成员粗筛，留 8 个簇", "first": 8, "keep": 8, "dot": 2712, "hr@10": 0.15877350394007958, "ndcg@10": 0.08479050917342018, "kept": 0.8331380360909304, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 4 个成员粗筛，留 32 个簇", "first": 4, "keep": 32, "dot": 3040, "hr@10": 0.16521026761332605, "ndcg@10": 0.08775921109155903, "kept": 0.9737520506210452, "front": true, "label": "前 4 个，留 32", "lx": -10, "ly": -13, "anchor": "end"}, {"name": "前 8 个成员粗筛，留 16 个簇", "first": 8, "keep": 16, "dot": 3120, "hr@10": 0.16454708590153702, "ndcg@10": 0.08746748625343867, "kept": 0.952659948441528, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "只用簇向量粗筛，留 64 个簇", "first": 0, "keep": 64, "dot": 3618, "hr@10": 0.1635328079893891, "ndcg@10": 0.08696038965873086, "kept": 0.9430513241153035, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 1 个成员粗筛，留 64 个簇", "first": 1, "keep": 64, "dot": 3810, "hr@10": 0.1644690645236795, "ndcg@10": 0.08741932166920974, "kept": 0.9730489805483946, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 8 个成员粗筛，留 32 个簇", "first": 8, "keep": 32, "dot": 3936, "hr@10": 0.16591246001404386, "ndcg@10": 0.08806254452614692, "kept": 0.9880478087649402, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 2 个成员粗筛，留 64 个簇", "first": 2, "keep": 64, "dot": 4002, "hr@10": 0.16579542794725755, "ndcg@10": 0.08798184744332363, "kept": 0.9882821654558238, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 4 个成员粗筛，留 64 个簇", "first": 4, "keep": 64, "dot": 4386, "hr@10": 0.16610751345868768, "ndcg@10": 0.08812381315668937, "kept": 0.9950785094914459, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 8 个成员粗筛，留 64 个簇", "first": 8, "keep": 64, "dot": 5154, "hr@10": 0.1663415775922603, "ndcg@10": 0.08821630026341204, "kept": 0.9978907897820483, "front": true, "label": "前 8 个，留 64", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "只用簇向量粗筛，留 128 个簇", "first": 0, "keep": 128, "dot": 5506, "hr@10": 0.16587344932511508, "ndcg@10": 0.08802843422918076, "kept": 0.9885165221467073, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 1 个成员粗筛，留 128 个簇", "first": 1, "keep": 128, "dot": 5634, "hr@10": 0.16599048139190137, "ndcg@10": 0.08810294878603422, "kept": 0.9955472228732131, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 2 个成员粗筛，留 128 个簇", "first": 2, "keep": 128, "dot": 5762, "hr@10": 0.16649762034797536, "ndcg@10": 0.08830823164465018, "kept": 0.9990625732364659, "front": true, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 4 个成员粗筛，留 128 个簇", "first": 4, "keep": 128, "dot": 6018, "hr@10": 0.1665366310369041, "ndcg@10": 0.0882921435737585, "kept": 0.9997656433091164, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}, {"name": "前 8 个成员粗筛，留 128 个簇", "first": 8, "keep": 128, "dot": 6530, "hr@10": 0.16641959897011782, "ndcg@10": 0.08824446762773269, "kept": 0.999531286618233, "front": false, "label": "", "lx": -10, "ly": -9, "anchor": "end"}], "shortlist": [{"name": "全量头只给曝光最多的 1,024 个视频打分", "dot": 1024, "hr@10": 0.1584224077397207, "ndcg@10": 0.08392280457415606, "run": "60.2% 的目标在名单里", "label": "最热的 14%", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 1,731 个视频打分", "dot": 1731, "hr@10": 0.1624795193883124, "ndcg@10": 0.0857351859804952, "run": "73.6% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 2,160 个视频打分", "dot": 2160, "hr@10": 0.16392291487867675, "ndcg@10": 0.08629783948156089, "run": "79.0% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 2,592 个视频打分", "dot": 2592, "hr@10": 0.16439104314582195, "ndcg@10": 0.08662355239985736, "run": "82.8% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 3,040 个视频打分", "dot": 3040, "hr@10": 0.16478115003510962, "ndcg@10": 0.08676281534921548, "run": "85.9% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 3,936 个视频打分", "dot": 3936, "hr@10": 0.16540532105796987, "ndcg@10": 0.08705656283049787, "run": "90.3% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 4,386 个视频打分", "dot": 4386, "hr@10": 0.16540532105796987, "ndcg@10": 0.08707284261005005, "run": "91.8% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 5,154 个视频打分", "dot": 5154, "hr@10": 0.16544433174689865, "ndcg@10": 0.08697612657795135, "run": "93.5% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头只给曝光最多的 6,018 个视频打分", "dot": 6018, "hr@10": 0.16560037450261372, "ndcg@10": 0.08700900373412154, "run": "94.7% 的目标在名单里", "label": "", "lx": 0, "ly": 23, "anchor": "middle"}, {"name": "全量头给全部视频打分", "dot": 7550, "hr@10": 0.1655223531247562, "ndcg@10": 0.08696904621145649, "run": "同一个模型的辅助全量头", "label": "", "lx": 0, "ly": 0, "anchor": "start"}], "exact": {"hr@10": 0.16645860965904657, "ndcg@10": 0.0882485591404897}}, "trees": [{"name": "协同簇 · 簇向量", "run": "h1_tie_mask", "kind": "miss", "note": "", "hr@10": 0.1592416322072248, "ndcg@10": 0.08345339168829276, "paired": "-0.0045 [-0.0063, -0.0027]"}, {"name": "文本簇 · 簇向量", "run": "h10_text", "kind": "miss", "note": "", "hr@10": 0.14250604665678396, "ndcg@10": 0.0739663752588384, "paired": "-0.0140 [-0.0161, -0.0118]"}, {"name": "随机簇 · 簇向量", "run": "h10_rand", "kind": "miss", "note": "", "hr@10": 0.12951548724350473, "ndcg@10": 0.06756546907007978, "paired": "-0.0204 [-0.0226, -0.0182]"}, {"name": "协同簇 · 成员发言", "run": "h7_pt30", "kind": "fin", "note": "", "hr@10": 0.16505422485761098, "ndcg@10": 0.08756058604334856, "paired": "-0.0004 [-0.0020, +0.0012]"}, {"name": "文本簇 · 成员发言", "run": "h10_text_pt30", "kind": "fin", "note": "", "hr@10": 0.16626355621440275, "ndcg@10": 0.08791532212190706, "paired": "-0.0000 [-0.0015, +0.0015]"}, {"name": "随机簇 · 成员发言", "run": "h10_rand_pt30", "kind": "fin", "note": "", "hr@10": 0.16337676523367403, "ndcg@10": 0.08630021455532406, "paired": "-0.0016 [-0.0033, -0.0001]"}], "shape": [{"name": "64 簇 · 簇向量", "run": "h2_k64", "kind": "miss", "note": "", "hr@10": 0.16380588281189046, "ndcg@10": 0.08643324238322068, "paired": "-0.0015 [-0.0031, +0.0001]"}, {"name": "256 簇 · 簇向量", "run": "h1_tie_mask", "kind": "miss", "note": "", "hr@10": 0.1592416322072248, "ndcg@10": 0.08345339168829276, "paired": "-0.0045 [-0.0063, -0.0027]"}, {"name": "1024 簇 · 簇向量", "run": "h2_k1024", "kind": "miss", "note": "", "hr@10": 0.1452758055707264, "ndcg@10": 0.07518551941320269, "paired": "-0.0127 [-0.0149, -0.0106]"}, {"name": "64 簇 · 成员发言", "run": "h8_pt_k64", "kind": "fin", "note": "", "hr@10": 0.16450807521260827, "ndcg@10": 0.08707543791071765, "paired": "-0.0008 [-0.0026, +0.0008]"}, {"name": "256 簇 · 成员发言", "run": "h7_pt30", "kind": "fin", "note": "", "hr@10": 0.16505422485761098, "ndcg@10": 0.08756058604334856, "paired": "-0.0004 [-0.0020, +0.0012]"}, {"name": "1024 簇 · 成员发言", "run": "h8_pt_k1024", "kind": "fin", "note": "", "hr@10": 0.16286962627760007, "ndcg@10": 0.0866152177541587, "paired": "-0.0013 [-0.0030, +0.0003]"}, {"name": "256 簇 128 维 · 成员发言", "run": "h8_pt30_d128", "kind": "fin", "note": "", "hr@10": 0.16345478661153157, "ndcg@10": 0.08688395563125052, "paired": "-0.0010 [-0.0030, +0.0007]"}], "final": {"a": [{"name": "ID 模型", "full": "ID 模型（全量 softmax）", "run": "f1_a", "kind": "id", "seeds": 3, "ndcg@10": 0.0778291815081568, "ndcg@10_lo": 0.07772355115053915, "ndcg@10_hi": 0.07795954904328839, "hr@10": 0.149684013419677, "hr@10_lo": 0.14952797066396192, "hr@10_hi": 0.14995708824217835}, {"name": "ID 模型（重跑）", "full": "ID 模型，用这一轮的脚本和选轮规则重跑（88 轮）", "run": "f3_a_id", "kind": "id", "seeds": 3, "ndcg@10": 0.07815844028892666, "ndcg@10_lo": 0.07762352378505909, "ndcg@10_hi": 0.07905582495689016, "hr@10": 0.15012613456086968, "hr@10_lo": 0.1487477568853866, "hr@10_hi": 0.15167355855504408, "paired": {"ndcg@10": "+0.0003 [-0.0002, +0.0009]", "hr@10": "+0.0004 [-0.0009, +0.0017]"}}, {"name": "两级生成", "full": "两级生成：未看过的成员发言 + 辅助全量头", "run": "f3_a_pt30_aux", "kind": "fin", "seeds": 3, "ndcg@10": 0.0797729431968265, "ndcg@10_lo": 0.07921219448956274, "ndcg@10_hi": 0.08042996308095844, "hr@10": 0.15180359418480663, "hr@10_lo": 0.15089334477646876, "hr@10_hi": 0.15260981508933447, "paired": {"ndcg@10": "+0.0019 [+0.0011, +0.0028]", "hr@10": "+0.0021 [+0.0004, +0.0040]"}}, {"name": "两遍选簇（40%）", "full": "同一个模型，推理时两遍选簇（前 4 个成员粗筛，留 32 个簇；点积数是全量 softmax 的 40%）", "run": "f3_a_pt30_aux", "kind": "keep", "seeds": 3, "ndcg@10": 0.07959357675090195, "ndcg@10_lo": 0.07913526601385176, "ndcg@10_hi": 0.08022837952194097, "hr@10": 0.1513744766065902, "hr@10_lo": 0.1505032378871811, "hr@10_hi": 0.15225871888897557, "paired": {"ndcg@10": "+0.0018 [+0.0008, +0.0027]", "hr@10": "+0.0017 [-0.0002, +0.0037]"}}, {"name": "无辅助头", "full": "两级生成：未看过的成员发言，无辅助头", "run": "f3_a_pt30", "kind": "miss", "seeds": 3, "ndcg@10": 0.0778258571603219, "ndcg@10_lo": 0.07738575743785397, "ndcg@10_hi": 0.07828795442215954, "hr@10": 0.1489558138930067, "hr@10_lo": 0.14835764999609893, "hr@10_hi": 0.14972302410860575, "paired": {"ndcg@10": "-0.0000 [-0.0010, +0.0010]", "hr@10": "-0.0007 [-0.0028, +0.0013]"}}, {"name": "前 4 个成员", "full": "两级生成：训练和推理都只让前 4 个未看过的成员发言", "run": "f3_a_pt4", "kind": "miss", "seeds": 3, "ndcg@10": 0.07638892752017441, "ndcg@10_lo": 0.07527405637441459, "ndcg@10_hi": 0.07704049495643088, "hr@10": 0.14681022600192453, "hr@10_lo": 0.145002730748225, "hr@10_hi": 0.14831863930717015, "paired": {"ndcg@10": "-0.0014 [-0.0026, -0.0003]", "hr@10": "-0.0029 [-0.0050, -0.0006]"}}, {"name": "单向量簇", "full": "两级生成：簇只有自己的向量（②）", "run": "f3_a_tie_mask", "kind": "miss", "seeds": 3, "ndcg@10": 0.07432570138893481, "ndcg@10_lo": 0.07334551934421507, "ndcg@10_hi": 0.07510976512643207, "hr@10": 0.14432654547345972, "hr@10_lo": 0.14355933525786066, "hr@10_hi": 0.14543184832644143, "paired": {"ndcg@10": "-0.0035 [-0.0048, -0.0022]", "hr@10": "-0.0054 [-0.0077, -0.0028]"}}, {"name": "查询不看簇", "full": "消融：带辅助头的两级生成，第 2 步的查询不看所选的簇", "run": "f3_a_pt30_aux_nocond", "kind": "miss", "seeds": 3, "ndcg@10": 0.07974573589452234, "ndcg@10_lo": 0.0792213612086102, "ndcg@10_hi": 0.08037448796861986, "hr@10": 0.15189461912564042, "hr@10_lo": 0.15124444097682765, "hr@10_hi": 0.1523367402668331, "paired": {"ndcg@10": "+0.0019 [+0.0010, +0.0028]", "hr@10": "+0.0022 [+0.0004, +0.0040]"}}, {"name": "第一轮最好", "full": "第一轮：协同 SID 3 级共享码，128 维", "run": "f2_d128_cf", "kind": "old", "seeds": 3, "ndcg@10": 0.0635663576388849, "ndcg@10_lo": 0.06154912352604497, "ndcg@10_hi": 0.06504466737475174, "hr@10": 0.12445710124574133, "hr@10_lo": 0.12124522119060623, "hr@10_hi": 0.12713583521884997, "paired": {"ndcg@10": "-0.0143 [-0.0159, -0.0126]", "hr@10": "-0.0252 [-0.0281, -0.0222]"}}], "b": [{"name": "ID 模型", "full": "ID 模型（全量 softmax）", "run": "f1_b", "kind": "id", "seeds": 3, "ndcg@10": 0.0909878329167345, "ndcg@10_lo": 0.09072018351544103, "ndcg@10_hi": 0.09139901755734539, "hr@10": 0.1718550882941926, "hr@10_lo": 0.17152999921978623, "hr@10_hi": 0.1723492236872903}, {"name": "两级生成", "full": "两级生成：未看过的成员发言 + 辅助全量头", "run": "f3_b_pt30_aux", "kind": "fin", "seeds": 3, "ndcg@10": 0.09325319338949827, "ndcg@10_lo": 0.0931538797928136, "ndcg@10_hi": 0.0934100498897813, "hr@10": 0.173402512288367, "hr@10_lo": 0.17297339471015058, "hr@10_hi": 0.17375360848872592, "paired": {"ndcg@10": "+0.0023 [+0.0014, +0.0032]", "hr@10": "+0.0015 [-0.0001, +0.0033]"}}, {"name": "两遍选簇（40%）", "full": "同一个模型，推理时两遍选簇（按当天偏置取前 4 个成员粗筛，留 32 个簇；点积数是全量 softmax 的 40%）", "run": "f3_b_pt30_aux", "kind": "keep", "seeds": 3, "ndcg@10": 0.09247821533450029, "ndcg@10_lo": 0.09227185420055492, "ndcg@10_hi": 0.09262913509058279, "hr@10": 0.17156900990871496, "hr@10_lo": 0.17110088164156978, "hr@10_hi": 0.17223219162050402, "paired": {"ndcg@10": "+0.0015 [+0.0006, +0.0025]", "hr@10": "-0.0003 [-0.0021, +0.0015]"}}, {"name": "无辅助头", "full": "两级生成：未看过的成员发言，无辅助头", "run": "f3_b_pt30", "kind": "miss", "seeds": 3, "ndcg@10": 0.09116492012304984, "ndcg@10_lo": 0.09054715588671383, "ndcg@10_hi": 0.09191105559205374, "hr@10": 0.17117890301942731, "hr@10_lo": 0.17078879613013967, "hr@10_hi": 0.1718030740422876, "paired": {"ndcg@10": "+0.0002 [-0.0008, +0.0013]", "hr@10": "-0.0007 [-0.0026, +0.0013]"}}], "c": [{"name": "ID 模型", "full": "ID 模型（全量 softmax）", "run": "f1_c", "kind": "id", "seeds": 3, "ndcg@10": 0.11522533429992242, "ndcg@10_lo": 0.11445380218468142, "ndcg@10_hi": 0.11620927736442067, "hr@10": 0.20951340667342852, "hr@10_lo": 0.20800499336818287, "hr@10_hi": 0.21128189123819927}, {"name": "两级生成", "full": "两级生成：未看过的成员发言 + 辅助全量头", "run": "f3_c_pt30_aux", "kind": "fin", "seeds": 3, "ndcg@10": 0.11615580629744389, "ndcg@10_lo": 0.11578873169788138, "ndcg@10_hi": 0.11678446995307652, "hr@10": 0.2097344672440249, "hr@10_lo": 0.2089022392135445, "hr@10_hi": 0.21069673090426777, "paired": {"ndcg@10": "+0.0009 [-0.0001, +0.0019]", "hr@10": "+0.0002 [-0.0018, +0.0022]"}}, {"name": "两遍选簇（58%）", "full": "同一个模型，推理时两遍选簇（按当天偏置取前 4 个成员粗筛，留 64 个簇；点积数是全量 softmax 的 58%）", "run": "f3_c_pt30_aux", "kind": "keep", "seeds": 3, "ndcg@10": 0.11570389961363674, "ndcg@10_lo": 0.1150246380235325, "ndcg@10_hi": 0.1164748637876684, "hr@10": 0.20872018933187694, "hr@10_lo": 0.20800499336818287, "hr@10_hi": 0.20999453850354996, "paired": {"ndcg@10": "+0.0005 [-0.0006, +0.0015]", "hr@10": "-0.0008 [-0.0029, +0.0012]"}}, {"name": "无辅助头（2 个种子）", "full": "两级生成：未看过的成员发言，无辅助头（2 个种子）", "run": "f3_c_pt30", "kind": "miss", "seeds": 2, "ndcg@10": 0.11616764484521408, "ndcg@10_lo": 0.11600779999737944, "ndcg@10_hi": 0.11632748969304871, "hr@10": 0.2096239369587267, "hr@10_lo": 0.20960443161426232, "hr@10_hi": 0.20964344230319107, "paired": {"ndcg@10": "+0.0009 [-0.0003, +0.0022]", "hr@10": "+0.0001 [-0.0023, +0.0026]"}}]}};
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const fmt = (v, d = 4, sign = false) => (sign && v > 0 ? "+" : "") + v.toFixed(d);
+const COL = { id: "var(--fg)", old: "var(--c-pub)", keep: "var(--c-cf)", miss: "var(--c-rand)", fin: "var(--c-leaf)" };
+function tipFor(host) {
+  const t = document.createElement("div"); t.className = "tip"; t.hidden = true; host.appendChild(t);
+  return { show(lines, x, y) { t.replaceChildren(); lines.forEach(([b, s]) => { const r = document.createElement("div"); const bb = document.createElement("b"); bb.textContent = b; r.append(bb, " " + s); t.appendChild(r); });
+             t.hidden = false; const w = host.clientWidth; t.style.left = Math.max(0, Math.min(x + 12, w - t.offsetWidth - 4)) + "px"; t.style.top = Math.max(0, y - t.offsetHeight - 10) + "px"; },
+           hide() { t.hidden = true; } };
+}
+function hover(node, host, tip, lines) {
+  const at = ev => { const r = host.getBoundingClientRect(); const b = node.getBoundingClientRect(); tip.show(lines, (ev.clientX ?? b.left + b.width / 2) - r.left, (ev.clientY ?? b.top) - r.top); };
+  node.setAttribute("tabindex", "0"); node.addEventListener("pointermove", at); node.addEventListener("pointerleave", () => tip.hide());
+  node.addEventListener("focus", at); node.addEventListener("blur", () => tip.hide());
+}
+function table(host, head, rows) {
+  const t = document.createElement("table"); const tr = t.insertRow(); head.forEach(h => { const th = document.createElement("th"); th.textContent = h; tr.appendChild(th); });
+  rows.forEach(r => { const row = t.insertRow(); r.forEach(c => { row.insertCell().textContent = c; }); }); host.replaceChildren(t);
+}
+function press(ids, on) { ids.forEach(id => document.getElementById(id).setAttribute("aria-pressed", String(id === on))); }
+function ticks(lo, hi, max = 7) { const span = hi - lo, step = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2].find(s => span / s <= max) || 0.2; const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(v); return [out, step < 0.01 ? 3 : 2]; }
+
+// Horizontal dot plot: rows {name, kind, v, lo, hi, tip: [[b, s]...]}; refs {v, text}; whiskers = seed min..max
+function dots(hostId, rows, opt) {
+  const host = document.getElementById(hostId); host.replaceChildren();
+  const W = opt.W || 760, L = opt.L || 250, R = 64, rowH = 30, top = opt.refs && opt.refs.length ? 34 : 12, H = top + rows.length * rowH + 30;
+  const all = rows.flatMap(r => [r.lo ?? r.v, r.hi ?? r.v]).concat((opt.refs || []).map(r => r.v));
+  const lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0) * 0.08 || 0.01, lo = lo0 - pad, hi = hi0 + pad, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria });
+  const [tk, dg] = ticks(lo, hi, opt.maxTicks); tk.forEach(v => svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: top - 6, y2: H - 26 }), el("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, fmt(v, dg))));
+  (opt.refs || []).forEach((r, i) => svg.append(el("line", { x1: x(r.v), x2: x(r.v), y1: top - 10, y2: H - 26, stroke: "var(--accent)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }),
+    el("text", { x: x(r.v), y: top - 16, "text-anchor": i ? "end" : "start", style: "fill:var(--accent)" }, r.text)));
+  const tip = tipFor(host);
+  rows.forEach((r, k) => { const y = top + k * rowH + rowH / 2, g = el("g");
+    g.append(el("text", { class: "lab", x: 0, y: y + 4 }, r.name));
+    if (r.hi > r.lo) g.append(el("line", { x1: x(r.lo), x2: x(r.hi), y1: y, y2: y, stroke: COL[r.kind], "stroke-width": 2, "stroke-linecap": "round" }));
+    g.append(el("circle", { cx: x(r.v), cy: y, r: 6, fill: COL[r.kind], stroke: "var(--panel)", "stroke-width": 2 }),
+      el("text", { class: "val", x: x(r.hi ?? r.v) + 10, y: y + 4, style: "paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round" }, fmt(r.v, opt.d || 4)),
+      el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }));
+    hover(g, host, tip, r.tip); svg.append(g); });
+  host.append(svg);
+}
+function drawA(key) {
+  const ref = DATA.ladder[0];
+  const rows = DATA.ladder.map(r => ({ name: r.name, kind: r.kind, v: r[key],
+    tip: [[fmt(r[key]), "valid " + key.toUpperCase()], [fmt((r[key] / ref[key] - 1) * 100, 1, true) + "%", "相对 ID 模型"], [r.run, r.note || ""]] }));
+  dots("chart-a", rows, { aria: "A 档各模型 valid 上的 " + key, L: 330, W: 860, refs: [{ v: ref[key], text: "ID 模型 " + fmt(ref[key]) }] });
+  table(document.getElementById("table-a"), ["模型", "valid HR@10", "valid NDCG@10", "NDCG@10 相对 ID 模型", "配对差 [95% 区间]", "运行"],
+    DATA.ladder.map(r => [r.name, fmt(r["hr@10"]), fmt(r["ndcg@10"]), fmt((r["ndcg@10"] / ref["ndcg@10"] - 1) * 100, 1, true) + "%", r.paired || "—", r.run]));
+}
+function drawB() {
+  const rows = DATA.node.flatMap(g => g.rows.map(r => ({ name: g.name + " · " + r.name, kind: r.kind, v: r.gap,
+    tip: [[fmt(r.gap, 3, true), "树头 − 全量头"], [fmt(r.tree, 3), "树头的 −log p(簇)"], [fmt(r.flat, 3), "同一主干上全量头的"], [(g.share * 100).toFixed(1) + "%", "的目标属于这一组"]] })));
+  dots("chart-b", rows, { aria: "树头与全量头在选簇这一步的差", L: 330, W: 860, d: 3, refs: [{ v: 0, text: "与全量头相同" }] });
+  table(document.getElementById("table-b"), ["历史里与目标同簇的视频", "目标占比", "模型", "树头 −log p(簇)", "全量头", "差"],
+    DATA.node.flatMap(g => g.rows.map(r => [g.name, (g.share * 100).toFixed(1) + "%", r.name, fmt(r.tree, 3), fmt(r.flat, 3), fmt(r.gap, 3, true)])));
+}
+function drawC() {
+  const ref = DATA.ladder[0]["ndcg@10"];
+  const mk = (id, list, L) => dots(id, list.map(r => ({ name: r.name, kind: r.kind, v: r["ndcg@10"], tip: [[fmt(r["ndcg@10"]), "valid NDCG@10"], [fmt(r["hr@10"]), "valid HR@10"], [r.run, r.note || ""]] })),
+    { aria: "valid NDCG@10", W: 420, L, maxTicks: 4, refs: [{ v: ref, text: "ID " + fmt(ref) }] });
+  mk("chart-c1", DATA.shape, 190); mk("chart-c2", DATA.trees, 150);
+  table(document.getElementById("table-c"), ["设置", "valid HR@10", "valid NDCG@10", "对 ID 模型的配对差 [95% 区间]", "运行"],
+    DATA.trees.concat(DATA.shape).map(r => [r.name, fmt(r["hr@10"]), fmt(r["ndcg@10"]), r.paired || "—", r.run]));
+}
+// Scatter: output-side dot products (share of the flat softmax) against valid NDCG@10; two series and the ID reference
+function drawE() {
+  const host = document.getElementById("chart-e"); host.replaceChildren();
+  const c = DATA.cost, W = 860, H = 420, L = 62, R = 30, T = 30, B = 56, xmax = 130, ref = c.id["ndcg@10"];
+  const floor = Math.min(...c.onepass.map(p => p["ndcg@10"])) - 0.003, shown = c.twopass.filter(p => p["ndcg@10"] >= floor);  // the rest is in the table
+  const sl = (c.shortlist || []).slice().sort((a, b) => a.dot - b.dot);
+  const all = c.onepass.concat(shown, sl), ys = all.map(p => p["ndcg@10"]).concat([ref]);
+  const lo = Math.min(...ys) - 0.0006, hi = Math.max(...ys) + 0.0009;
+  const x = v => L + v / xmax * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B), pct = p => p.dot / c.flat * 100;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "输出端点积数占全量 softmax 的比例（横轴）对 valid NDCG@10（纵轴）：一遍的模型随成员数增加从左下升到右上，全部成员时超过 100%；两遍选簇在 40% 左右就到 ID 模型的水平；对照线（全量头只给最热的视频打分）在 40% 时只比它自己看全部视频时低 0.0002" });
+  for (let v = 0; v <= xmax; v += 20) svg.append(el("line", { class: "grid", x1: x(v), x2: x(v), y1: T, y2: H - B }), el("text", { x: x(v), y: H - B + 18, "text-anchor": "middle" }, v + "%"));
+  const [tk] = ticks(lo, hi, 6); tk.forEach(v => svg.append(el("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }), el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, fmt(v, 3))));
+  svg.append(el("text", { x: (L + W - R) / 2, y: H - 8, "text-anchor": "middle" }, "输出端的点积数，占全量 softmax 的比例"), el("text", { x: 0, y: 14 }, "valid NDCG@10"));
+  svg.append(el("line", { x1: L, x2: W - R, y1: y(ref), y2: y(ref), stroke: "var(--accent)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }),
+    el("text", { x: L + 6, y: y(ref) - 7, style: "fill:var(--accent)" }, "ID 模型 " + fmt(ref)));
+  const tip = tipFor(host), path = (pts, col) => svg.append(el("path", { d: pts.map((p, i) => (i ? "L" : "M") + x(pct(p)).toFixed(1) + " " + y(p["ndcg@10"]).toFixed(1)).join(""), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
+  const one = c.onepass.slice().sort((a, b) => a.dot - b.dot), front = shown.filter(p => p.front).sort((a, b) => a.dot - b.dot);
+  path(sl, "var(--c-pub)"); path(one, "var(--c-rand)"); path(front, "var(--c-cf)");
+  const mark = (p, kind) => { const cx = x(pct(p)), cy = y(p["ndcg@10"]), g = el("g");
+    if (kind === "one") g.append(el("circle", { cx, cy, r: 6.5, fill: "var(--c-rand)", stroke: "var(--panel)", "stroke-width": 2 }));
+    else if (kind === "short") g.append(el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, fill: "var(--c-pub)", stroke: "var(--panel)", "stroke-width": 2 }));
+    else { const r = p.front ? 6.5 : 3.5; g.append(el("rect", { x: cx - r, y: cy - r, width: 2 * r, height: 2 * r, transform: `rotate(45 ${cx} ${cy})`, fill: "var(--c-cf)", stroke: "var(--panel)", "stroke-width": p.front ? 2 : 1, opacity: p.front ? 1 : 0.45 })); }
+    if (p.label) g.append(el("text", { class: "lab", x: cx + (p.lx ?? 10), y: cy + (p.ly ?? 4), "text-anchor": p.anchor || "start", style: "paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round" }, p.label));
+    g.append(el("circle", { cx, cy, r: 12, fill: "transparent" }));
+    hover(g, host, tip, [[fmt(p["ndcg@10"]), "valid NDCG@10"], [fmt(p["hr@10"]), "valid HR@10"], [pct(p).toFixed(0) + "%", `${p.dot} 次点积`], [p.name, p.kept != null ? `保住 ${(p.kept * 100).toFixed(1)}% 的 top-10 命中` : (p.run || "")]]); svg.append(g); };
+  shown.filter(p => !p.front).forEach(p => mark(p, "two")); sl.forEach(p => mark(p, "short")); front.forEach(p => mark(p, "two")); one.forEach(p => mark(p, "one"));
+  const ix = x(100), iy = y(ref), g = el("g"); g.append(el("circle", { cx: ix, cy: iy, r: 6.5, fill: "var(--panel)", stroke: "var(--fg)", "stroke-width": 2 }), el("circle", { cx: ix, cy: iy, r: 12, fill: "transparent" }));
+  hover(g, host, tip, [[fmt(ref), "valid NDCG@10"], [fmt(c.id["hr@10"]), "valid HR@10"], ["100%", `${c.flat} 次点积`], ["ID 模型", "全量 softmax"]]); svg.append(g);
+  host.append(svg);
+  table(document.getElementById("table-e"), ["做法", "设置", "valid HR@10", "valid NDCG@10", "点积数", "占全量 softmax", "保住的 top-10 命中"],
+    [["ID 模型", "全量 softmax", fmt(c.id["hr@10"]), fmt(ref), c.flat, "100%", "—"]].concat(one.map(p => ["一遍", p.name, fmt(p["hr@10"]), fmt(p["ndcg@10"]), p.dot, pct(p).toFixed(0) + "%", "—"]),
+      c.twopass.slice().sort((a, b) => a.dot - b.dot).map(p => ["两遍", p.name, fmt(p["hr@10"]), fmt(p["ndcg@10"]), p.dot, pct(p).toFixed(0) + "%", (p.kept * 100).toFixed(1) + "%"]),
+      sl.map(p => ["对照：热门名单", p.name, fmt(p["hr@10"]), fmt(p["ndcg@10"]), p.dot, pct(p).toFixed(0) + "%", "—"])));
+}
+function drawD(key) {
+  ["a", "b", "c"].forEach((t, i) => { const v = (DATA.final[t] || []).filter(r => r.kind !== "old");
+    dots("chart-d" + (i + 1), v.map(r => ({ name: r.name, kind: r.kind, v: r[key], lo: r[key + "_lo"], hi: r[key + "_hi"],
+      tip: [[fmt(r[key]), "test " + key.toUpperCase()], [`${r.seeds} 个种子`, `${fmt(r[key + "_lo"])} – ${fmt(r[key + "_hi"])}`], [r.paired ? r.paired[key] : "—", "对 ID 模型的配对差"]] })),
+      { aria: t.toUpperCase() + " 档 test " + key, W: 340, L: 122, maxTicks: 4 }); });
+  table(document.getElementById("table-d"), ["档", "模型", "test HR@10", "test NDCG@10", "种子", "NDCG@10 对 ID（配对，95% 区间）", "HR@10 对 ID（配对）"],
+    ["a", "b", "c"].flatMap(t => (DATA.final[t] || []).map(r => [t.toUpperCase(), r.full, `${fmt(r["hr@10"])}（${fmt(r["hr@10_lo"])}–${fmt(r["hr@10_hi"])}）`, `${fmt(r["ndcg@10"])}（${fmt(r["ndcg@10_lo"])}–${fmt(r["ndcg@10_hi"])}）`, r.seeds, r.paired ? r.paired["ndcg@10"] : "—", r.paired ? r.paired["hr@10"] : "—"])));
+}
+function toggleTable(btn, chart, tab) { const b = document.getElementById(btn); b.addEventListener("click", () => { const on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", String(on)); document.getElementById(chart).hidden = on; document.getElementById(tab).hidden = !on; }); }
+drawA("ndcg@10"); drawB(); drawC(); drawD("ndcg@10"); drawE();
+["a-ndcg@10", "a-hr@10"].forEach(id => document.getElementById(id).addEventListener("click", () => { press(["a-ndcg@10", "a-hr@10"], id); drawA(id.slice(2)); }));
+["d-ndcg@10", "d-hr@10"].forEach(id => document.getElementById(id).addEventListener("click", () => { press(["d-ndcg@10", "d-hr@10"], id); drawD(id.slice(2)); }));
+toggleTable("a-tab", "chart-a", "table-a"); toggleTable("b-tab", "chart-b", "table-b"); toggleTable("c-tab", "chart-c-wrap", "table-c"); toggleTable("d-tab", "chart-d-wrap", "table-d"); toggleTable("e-tab", "chart-e", "table-e");
+</script>
+</body>
+</html>

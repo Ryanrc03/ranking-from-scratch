@@ -1,0 +1,65 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "leaf": "item",
+  "item_in": [
+   "id"
+  ],
+  "name": "d1_id_leaf2_cf",
+  "sid": "cfb_2x256",
+  "beam": [
+   5,
+   10,
+   20,
+   50
+  ]
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "leaf": "item",
+  "item_in": [
+   "id"
+  ],
+  "name": "d1_id_leaf2_random",
+  "sid": "random_2x256"
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "leaf": "item",
+  "item_in": [
+   "id"
+  ],
+  "name": "d1_id_leaf2_text",
+  "sid": "text64b_2x256"
+ }
+]

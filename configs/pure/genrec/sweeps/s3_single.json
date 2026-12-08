@@ -1,0 +1,4 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "s3_rand", "sid": "rand_2x256"},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "name": "s3_single", "sid": "cfbp_2x256", "beam": [10, 20, 50]}
+]

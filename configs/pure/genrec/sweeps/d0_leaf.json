@@ -1,0 +1,23 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 3,
+  "name": "d0_leaf_cf",
+  "sid": "cf_3x256",
+  "leaf": "item",
+  "beam": [
+   10,
+   20,
+   50
+  ]
+ }
+]

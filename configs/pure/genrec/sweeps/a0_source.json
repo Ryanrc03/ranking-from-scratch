@@ -1,0 +1,59 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "a0_text64",
+  "sid": "text64_3x256",
+  "beam": [
+   10,
+   20,
+   50,
+   100
+  ]
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "a0_random",
+  "sid": "random_3x256"
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 2,
+  "patience": 5,
+  "name": "a0_cf",
+  "sid": "cf_3x256",
+  "beam": [
+   10,
+   20,
+   50,
+   100
+  ]
+ }
+]

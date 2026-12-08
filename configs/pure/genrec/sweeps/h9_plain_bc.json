@@ -1,0 +1,4 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "sid": "cfbp_2x256", "name": "h9_b", "qtime": ["day", "hour", "dow", "gap"], "tbias": ["day"]},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 5, "leaf": "item", "item_in": ["id"], "leaf_tie": true, "leaf_mask": true, "sid": "cfbp_2x256", "name": "h9_c", "qtime": ["day", "hour", "dow", "gap", "tab"], "events": ["is_click", "long_view", "play", "tab"], "tbias": ["day"]}
+]

@@ -1,0 +1,44 @@
+[
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i3_id_wd",
+  "wd": 0.05
+ },
+ {
+  "rope": [
+   "pos",
+   "time"
+  ],
+  "pos": "none",
+  "hist_mask": true,
+  "seeds": [
+   0
+  ],
+  "eval_every": 4,
+  "patience": 5,
+  "sid": "cfbp_2x256",
+  "item_in": [
+   "id"
+  ],
+  "out": "id",
+  "eval_batch": 1024,
+  "name": "i3_id_ls",
+  "label_smoothing": 0.05
+ }
+]

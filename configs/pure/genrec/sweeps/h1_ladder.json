@@ -1,0 +1,7 @@
+[
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "name": "h1_tie", "sid": "cfb_2x256", "leaf_tie": true},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "name": "h1_tie_mask", "sid": "cfbp_2x256", "leaf_tie": true, "leaf_mask": true},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "name": "h1_tie_mask_aux", "sid": "cfbp_2x256", "leaf_tie": true, "leaf_mask": true, "aux_id": 1.0, "hybrid": [50, 100], "save": true},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "name": "h1_tie_mask_kd", "sid": "cfbp_2x256", "leaf_tie": true, "leaf_mask": true, "aux_id": 1.0, "kd": 1.0, "hybrid": [50, 100], "save": true},
+ {"rope": ["pos", "time"], "pos": "none", "hist_mask": true, "seeds": [0], "eval_every": 4, "patience": 3, "leaf": "item", "item_in": ["id"], "name": "h1_tie_mask_p4", "sid": "cfb_2x256", "leaf_tie": true, "leaf_mask": true, "protos": 4}
+]

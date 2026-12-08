@@ -29,6 +29,10 @@ DEFAULTS = {
     "uid": False,                # user-id embedding added to the request context
     "events": [], "etime": [],   # per-row inputs: feedback columns ("is_click", ..., "tab", "play"), event-time features
     "out_norm": False, "temperature": 0.05,  # cosine logits / temperature instead of the dot product
+    "out_mlp": False,            # the query of the flat softmax is state + MLP(state), the head of a level of the generative model
+    "out_aux": 0.0,              # with out_mlp or out_mix: weight of the same loss with the raw state as one more query
+    "out_mix": 0,                # K > 1: the output is a mixture of K softmaxes, each with its own residual MLP as the query
+    "ema": 0.0,                  # decay of the running average of the weights that is evaluated and returned (0 = off)
     "loss": "full", "n_neg": 128, "label_smoothing": 0.0, "hist_mask": False,
     "w_last": 0.0, "w_day": 0.0,  # loss weight (1 + w_last on the last target of a window) * (1 + w_day * day / last day)
     "lr": 1e-3, "wd": 0.0, "beta2": 0.999, "batch": 128, "accum": 1, "epochs": 100, "eval_every": 5, "patience": 4, "sched": "const", "warmup": 0,
@@ -109,6 +113,16 @@ class NextItem(nn.Module):
         self.norm = nn.LayerNorm(d)
         self.drop = nn.Dropout(cfg["dropout"])
         self.q_mlp = nn.Sequential(nn.Linear(2 * d, 2 * d), nn.GELU(), nn.Linear(2 * d, d)) if cfg["q_out"] == "mlp" else None
+        def mlp():
+            return nn.Sequential(nn.LayerNorm(d), nn.Linear(d, cfg["ff"] * d), nn.GELU(), nn.Dropout(cfg["dropout"]),
+                                 nn.Linear(cfg["ff"] * d, d))
+
+        self.out_head = mlp() if cfg.get("out_mlp") else None
+        mix = int(cfg.get("out_mix", 0))
+        if mix > 1 and (not cfg["hist_mask"] or cfg["loss"] != "full" or cfg["label_smoothing"] > 0 or cfg.get("out_mlp")):
+            raise ValueError("out_mix needs hist_mask and the plain full softmax, without out_mlp")
+        self.mix_head = nn.ModuleList(mlp() for _ in range(mix)) if mix > 1 else None
+        self.mix_gate = nn.Linear(d, mix) if mix > 1 else None  # the weights of the components, from the state
         self.tbias = nn.ModuleDict({f: nn.Embedding(self.sizes[f], n_items + 1) for f in cfg["tbias"]})
         planes = d // cfg["heads"] // 2  # rotation planes per head, split between the position and the time rotation
         n_pos = (planes // 2 if "time" in cfg["rope"] else planes) if "pos" in cfg["rope"] else 0
@@ -126,6 +140,10 @@ class NextItem(nn.Module):
             self.item_emb.weight[0].zero_()
 
     # ---- inputs -----------------------------------------------------------------------------------------------------
+    def item_table(self) -> torch.Tensor:
+        """Item vectors [N + 1, D], row 0 for padding; read by the input and by the output scores."""
+        return self.item_emb.weight
+
     def _bucket(self, f: str, t: torch.Tensor) -> torch.Tensor:
         return time_buckets(t, self.t_min, self.cfg["slot_hours"])[f].clamp(0, self.sizes[f] - 1)
 
@@ -155,7 +173,7 @@ class NextItem(nn.Module):
         ids, t, tq = w["item"][:, :-1], w["time"][:, :-1], w["time"][:, 1:]
         b, n = ids.shape
         ar = torch.arange(n, device=ids.device)
-        x = self.item_emb(ids) * cfg["dim"] ** 0.5
+        x = F.embedding(ids, self.item_table(), padding_idx=0) * cfg["dim"] ** 0.5
         if self.pos_emb is not None:
             x = x + self.pos_emb(ar)
         for f, e in self.e_emb.items():
@@ -206,9 +224,15 @@ class NextItem(nn.Module):
         aq, ak = torch.cat(ang_q, -1)[:, None], torch.cat(ang_k, -1)[:, None]
         return aq.cos().float(), aq.sin().float(), ak.cos().float(), ak.sin().float()
 
-    def _logits(self, q: torch.Tensor, req: dict) -> torch.Tensor:
-        """Scores over items 0..N for states q [..., D]; float32 whatever the autocast mode."""
-        q, e = q.float(), self.item_emb.weight.float()
+    def _query(self, q: torch.Tensor) -> torch.Tensor:
+        """The query of the flat softmax for states q: the state, with cfg out_mlp refined by a residual MLP."""
+        return q if self.out_head is None else q + self.out_head(q)
+
+    def _logits(self, q: torch.Tensor, req: dict, raw: bool = False, head: nn.Module | None = None) -> torch.Tensor:
+        """Scores over items 0..N for states q [..., D]; float32 whatever the autocast mode. raw: the state itself is
+        the query, also with cfg out_mlp. head: the query is state + head(state) (a component of cfg out_mix)."""
+        q = q + head(q) if head is not None else q if raw else self._query(q)
+        q, e = q.float(), self.item_table().float()
         if self.cfg["out_norm"]:
             s = F.normalize(q, dim=-1) @ F.normalize(e, dim=-1).T / self.cfg["temperature"]
         else:
@@ -220,11 +244,45 @@ class NextItem(nn.Module):
     def logits(self, q: torch.Tensor, w: dict) -> torch.Tensor:
         return self._logits(q, self._request(w, self.cfg["tbias"]))
 
-    def score(self, w: dict) -> torch.Tensor:
-        """Scores [B, N + 1] for the row after the history of each window (its last row is the target)."""
+    def score(self, w: dict, raw: bool = False) -> torch.Tensor:
+        """Scores [B, N + 1] for the row after the history of each window (its last row is the target). raw: through the
+        state itself, the second query of cfg out_aux, instead of the refined query of cfg out_mlp."""
         rows, last = torch.arange(w["n"].numel(), device=w["n"].device), w["n"] - 2
         req = {f: v[rows, last] for f, v in self._request(w, self.cfg["tbias"]).items()}
-        return self._logits(self.states(w)[rows, last], req)
+        q = self.states(w)[rows, last]
+        seen = w["item"].clone()  # the history: every row but the target
+        seen[rows, w["n"] - 1] = 0
+        if self.mix_head is None or raw:
+            s = self._logits(q, req, raw=raw)
+            for extra in (self._repeat(seen), None if raw else self._state_bonus(q, s)):
+                s = s if extra is None else s + extra
+            return self._restore(s, seen)
+        # cfg out_mix: log-probabilities, the history removed
+        gate = F.log_softmax(self.mix_gate(q).float(), -1)
+        return torch.stack([F.log_softmax(self._candidates(self._logits(q, req, head=h), seen), -1) + gate[:, k:k + 1]
+                            for k, h in enumerate(self.mix_head)]).logsumexp(0)
+
+    def _repeat(self, seen: torch.Tensor) -> torch.Tensor | None:
+        """A bias [M, N + 1] on the scores that depends on the history items seen [M, n] (0 = padding). None here; the
+        flat head of kurec/pure/genrec/model.py adds one with cfg repeat_bias."""
+        return None
+
+    def _state_bonus(self, q: torch.Tensor, s: torch.Tensor) -> torch.Tensor | None:
+        """A bias [M, N + 1] on the scores s [M, N + 1] of the main query that depends on the states q [M, D] (the
+        raw-state query of cfg out_aux does not get it). None here; the flat head of kurec/pure/genrec/model.py adds a
+        cluster-level one with cfg node_bonus."""
+        return None
+
+    def _restore(self, s: torch.Tensor, seen: torch.Tensor) -> torch.Tensor:
+        """A change of the scores s [M, N + 1] that depends on them and on the history items seen [M, n]. None here;
+        the flat head of kurec/pure/genrec/model.py keeps the mass of the watched items in their cluster (cfg seen_mass)."""
+        return s
+
+    @staticmethod
+    def _candidates(s: torch.Tensor, seen: torch.Tensor) -> torch.Tensor:
+        """Scores s [M, N + 1] with item 0 and the items of seen [M, n] (0 = padding) set to -inf."""
+        s[:, 0] = float("-inf")
+        return s.scatter(1, seen, float("-inf"))
 
     # ---- loss -------------------------------------------------------------------------------------------------------
     def loss(self, w: dict) -> torch.Tensor:
@@ -242,11 +300,37 @@ class NextItem(nn.Module):
             wt = wt * (1 + cfg["w_day"] * self._bucket("day", w["time"][:, 1:])[valid] / (self.sizes["day"] - 1))
         if cfg["loss"] == "sampled":
             return self._sampled(q, y, wt)
-        s = self._logits(q, req)
-        s[:, 0] = float("-inf")
+        seen = None
         if cfg["hist_mask"]:  # train as evaluated: seen items are not candidates, a repeated target cannot be predicted
             causal = torch.arange(n, device=ids.device)[None, :] <= torch.arange(n, device=ids.device)[:, None]
             seen = (ids[:, None, :] * causal[None])[valid]  # [M, n]: the items of rows 0..i, 0 elsewhere
+        if self.mix_head is None:
+            s = self._logits(q, req)
+            for extra in (None if seen is None else self._repeat(seen), self._state_bonus(q, s)):
+                s = s if extra is None else s + extra
+            out = self._full(s if seen is None else self._restore(s, seen), y, wt, seen)
+        else:
+            out = self._mixed(q, req, y, wt, seen)
+        if cfg.get("out_aux", 0.0) > 0 and (self.out_head is not None or self.mix_head is not None):
+            out = out + cfg["out_aux"] * self._full(self._logits(q, req, raw=True), y, wt, seen)
+        return out
+
+    def _mixed(self, q: torch.Tensor, req: dict, y: torch.Tensor, wt: torch.Tensor, seen: torch.Tensor) -> torch.Tensor:
+        """Weighted mean negative log-probability of the targets under the mixture of softmaxes (cfg out_mix); only the
+        target's entry of each component enters the mixture, so no gradient passes through a -inf."""
+        keep = ~(seen == y[:, None]).any(1)
+        q, y, wt, seen, req = q[keep], y[keep], wt[keep], seen[keep], {f: v[keep] for f, v in req.items()}
+        lp = torch.stack([F.log_softmax(self._candidates(self._logits(q, req, head=h), seen), -1).gather(1, y[:, None]).squeeze(1)
+                          for h in self.mix_head], 1)  # [M, K]
+        nll = -(lp + F.log_softmax(self.mix_gate(q).float(), -1)).logsumexp(1)
+        return (nll * wt).sum() / wt.sum()
+
+    def _full(self, s: torch.Tensor, y: torch.Tensor, wt: torch.Tensor, seen: torch.Tensor | None) -> torch.Tensor:
+        """Weighted mean cross-entropy of the full softmax: scores s [M, N + 1], targets y [M], weights wt [M]; seen
+        [M, n] are the items that are not candidates per position (a position whose target is one of them is skipped)."""
+        cfg = self.cfg
+        s[:, 0] = float("-inf")
+        if seen is not None:
             keep = ~(seen == y[:, None]).any(1)
             s = s.scatter(1, seen, float("-inf"))[keep]
             y, wt = y[keep], wt[keep]
@@ -263,7 +347,7 @@ class NextItem(nn.Module):
         if self.tbias:
             raise ValueError("tbias needs the full softmax")
         neg = torch.randint(1, self.n_items + 1, (y.numel(), self.cfg["n_neg"]), device=y.device)
-        q, e = q.float(), self.item_emb.weight.float()
+        q, e = self._query(q).float(), self.item_table().float()
         if self.cfg["out_norm"]:
             q, e = F.normalize(q, dim=-1), F.normalize(e, dim=-1)
         s = torch.cat([(q * e[y]).sum(-1, keepdim=True), torch.einsum("md,mkd->mk", q, e[neg])], 1)

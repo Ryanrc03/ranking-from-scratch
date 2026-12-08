@@ -1,0 +1,17 @@
+[
+ {
+  "epochs": 3,
+  "tokens": 3500,
+  "max_items": 50,
+  "eval_users": 3000,
+  "eval_batch": 64,
+  "width": 50,
+  "seeds": [
+   0
+  ],
+  "log_every": 200,
+  "name": "l1_qwen05_text_align",
+  "sid": "text64_3x256",
+  "align": 0.5
+ }
+]

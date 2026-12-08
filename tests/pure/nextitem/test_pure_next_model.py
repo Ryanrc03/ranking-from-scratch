@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 import torch
+import torch.nn.functional as F
 
 from kurec.pure.nextitem.data import SeqData
 from kurec.pure.nextitem.evaluate import evaluate, summarize
@@ -290,3 +291,137 @@ def test_accumulating_two_batches_is_one_step_on_a_batch_of_twice_the_size():
     # not bit-identical: Adam divides by the gradient size, so rounding shows on weights whose gradient is almost zero
     assert gap(two, big) < 1e-3
     assert gap(two, small) > 20 * gap(two, big)
+
+
+def test_out_mlp_scores_the_items_with_the_state_refined_by_a_residual_mlp():
+    m, w = _model(out_mlp=True, hist_mask=True), _window()
+    assert _model().out_head is None
+    h = m.states(w)
+    z = h + m.out_head(h)  # the query of the flat softmax: the head the levels of the generative model have
+    assert not torch.allclose(z, h, atol=1e-3)
+    rows, last = torch.arange(3), w["n"] - 2
+    assert torch.allclose(m.score(w), z[rows, last] @ m.item_emb.weight.T, atol=1e-5)
+    tot, cnt = 0.0, 0
+    for b, n in enumerate(w["n"].tolist()):
+        for i in range(n - 1):
+            y, seen = int(w["item"][b, i + 1]), w["item"][b, :i + 1].tolist()
+            if y in seen:
+                continue
+            logit = z[b, i] @ m.item_emb.weight.T
+            logit[[0] + seen] = float("-inf")
+            tot += float(torch.nn.functional.cross_entropy(logit[None], torch.tensor([y])))
+            cnt += 1
+    assert abs(float(m.loss(w)) - tot / cnt) < 1e-4
+
+
+def test_out_aux_adds_the_loss_of_the_raw_state_as_a_second_query():
+    w = _window()
+    m = _model(out_mlp=True, out_aux=0.5, hist_mask=True)
+    both = m.loss(w)
+    m.cfg = {**m.cfg, "out_aux": 0.0}
+    refined = m.loss(w)
+    m.out_head = None
+    raw = m.loss(w)
+    assert not torch.allclose(refined, raw)
+    assert torch.allclose(both, refined + 0.5 * raw, atol=1e-6)
+
+
+def _snapshot(model):
+    return {n: p.detach().clone() for n, p in model.named_parameters()}
+
+
+def _ema_run(keep_best):
+    """Three epochs of one step each with cfg ema; the raw weights before training and after every epoch."""
+    d = _cycle_data()
+    cfg = {**DEFAULTS, **SMALL, "epochs": 3, "batch": 40, "lr": 0.01, "eval_every": 1, "patience": 0, "amp": False, "seed": 0,
+           "ema": 0.5}
+    raw = []
+
+    def make(*a):
+        m = NextItem(*a)
+        raw.append(_snapshot(m))
+        return m
+
+    model, hist = train(cfg, d, drop=1, eval_drop=0, device="cpu", model_fn=make, keep_best=keep_best,
+                        on_epoch=lambda m, e: raw.append(_snapshot(m)))
+    avg, cur = [], raw[0]
+    for step, new in enumerate(raw[1:]):
+        k = min(0.5, (1 + step) / (10 + step))
+        cur = {n: k * cur[n] + (1 - k) * new[n] for n in cur}
+        avg.append(cur)
+    return model, hist, raw, avg, d
+
+
+def test_ema_returns_the_running_average_of_the_weights_and_evaluates_it():
+    model, hist, raw, avg, d = _ema_run(keep_best=False)
+    for n, p in model.named_parameters():
+        assert torch.allclose(p, avg[-1][n], atol=1e-6), n
+    assert not torch.allclose(model.item_emb.weight, raw[-1]["item_emb.weight"], atol=1e-6)
+    assert hist[-1]["mrr"] == summarize(evaluate(model, d, drop=0))["mrr"]
+
+
+def test_ema_with_keep_best_returns_the_average_of_the_best_evaluated_epoch():
+    model, hist, _, avg, _ = _ema_run(keep_best=True)
+    best = max(range(len(hist)), key=lambda k: hist[k]["ndcg@10"])
+    for n, p in model.named_parameters():
+        assert torch.allclose(p, avg[best][n], atol=1e-6), n
+
+
+def test_score_can_read_the_raw_state_instead_of_the_refined_query():
+    w = _window()
+    m = _model(out_mlp=True, out_aux=1.0, tbias=["day"])
+    raw = m.score(w, raw=True)
+    assert not torch.allclose(raw, m.score(w))
+    m.out_head = None
+    assert torch.allclose(raw, m.score(w), atol=1e-6)
+
+
+def _mix_logp(m, u, bias, seen):
+    """log of the mixture of cfg out_mix softmaxes for one state u [D]: bias [N + 1] is added to every component, the
+    items of `seen` and item 0 are not candidates."""
+    comps = []
+    for head in m.mix_head:
+        s = (u + head(u)) @ m.item_table().T + bias
+        s[0] = float("-inf")
+        s[seen] = float("-inf")
+        comps.append(F.log_softmax(s, -1))
+    return (torch.stack(comps) + F.log_softmax(m.mix_gate(u), -1)[:, None]).logsumexp(0)
+
+
+def test_out_mix_scores_by_the_log_of_a_mixture_of_softmaxes_over_the_unseen_items():
+    w = _window()
+    m = _model(out_mix=3, hist_mask=True, tbias=["day"])
+    assert len(m.mix_head) == 3 and m.mix_gate.out_features == 3
+    rows, last = torch.arange(3), w["n"] - 2
+    u = m.states(w)[rows, last]
+    day = m._request(w, ["day"])["day"][rows, last]
+    s = m.score(w)
+    for b in range(3):
+        want = _mix_logp(m, u[b], m.tbias["day"].weight[day[b]], w["item"][b, :int(w["n"][b]) - 1])
+        live = torch.isfinite(want)
+        assert torch.equal(torch.isfinite(s[b]), live) and torch.allclose(s[b][live], want[live], atol=1e-5)
+        assert float(s[b][live].exp().sum()) == pytest.approx(1.0, abs=1e-5)
+
+
+def test_out_mix_loss_is_the_mean_negative_log_mixture_probability_of_the_unseen_targets():
+    w = _window()
+    m = _model(out_mix=2, hist_mask=True)
+    h = m.states(w)
+    nll = []
+    for b in range(3):
+        for i in range(int(w["n"][b]) - 1):
+            y, seen = int(w["item"][b, i + 1]), w["item"][b, :i + 1]
+            if y in seen.tolist():
+                continue
+            nll.append(-float(_mix_logp(m, h[b, i], torch.zeros(10), seen)[y]))
+    assert float(m.loss(w)) == pytest.approx(sum(nll) / len(nll), rel=1e-5)
+    m.train()
+    m.loss(w).backward()
+    assert all(float(p.grad.abs().sum()) > 0 for p in list(m.mix_head.parameters()) + list(m.mix_gate.parameters()))
+
+
+def test_out_mix_needs_the_full_softmax_with_the_history_removed():
+    with pytest.raises(ValueError, match="out_mix"):
+        _model(out_mix=2, hist_mask=False)
+    with pytest.raises(ValueError, match="out_mix"):
+        _model(out_mix=2, hist_mask=True, loss="sampled")

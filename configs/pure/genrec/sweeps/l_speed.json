@@ -1,0 +1,14 @@
+[
+ {
+  "name": "speed",
+  "sid": "text64_3x256",
+  "epochs": 1,
+  "eval_users": 640,
+  "tokens": 3500,
+  "align": 0.2,
+  "log_every": 20,
+  "max_items": 50,
+  "warmup": 5,
+  "eval_batch": 64
+ }
+]
