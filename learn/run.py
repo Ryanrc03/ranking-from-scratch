@@ -4,7 +4,7 @@
         --tasks is_click,long_view,is_like,is_follow
 
 --kw passes model arguments as JSON, e.g. --kw '{"n_experts": 4, "gate_dropout": 0.1}'.
-Compare two runs paired on the same users: python scripts/compare_runs.py [--set test_tab1] <baseline> <run>.
+Compare two runs paired on the same users: python -m learn.compare [--set test_tab1] <baseline> <run>.
 """
 import argparse
 import json
@@ -17,6 +17,11 @@ if __name__ == "__main__":
     ap.add_argument("--model", required=True)
     ap.add_argument("--tasks", default="is_click,long_view,is_like,is_follow")
     ap.add_argument("--weights", default=None, help="comma-separated loss weight per task")
+    ap.add_argument("--neg-rate", default=None, help="comma-separated fraction of negatives kept per task (E1.2); "
+                                                     "predictions are calibrated back at evaluation")
+    ap.add_argument("--select", default="first", choices=["first", "mean"],
+                    help="checkpoint by valid GAUC of the first task, or the mean over tasks")
+    ap.add_argument("--select-tab", type=int, default=None, help="1: compute that valid GAUC on tab 1 only (as the test set)")
     ap.add_argument("--kw", default="{}", help="model arguments as JSON")
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -25,6 +30,10 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     train_kw = {"epochs": a.epochs, "lr": a.lr, "batch_size": a.batch_size}
+    if a.select != "first" or a.select_tab is not None:
+        train_kw.update(select=a.select, select_tab=a.select_tab)
     if a.weights:
         train_kw["task_weights"] = [float(x) for x in a.weights.split(",")]
+    if a.neg_rate:
+        train_kw["neg_rate"] = [float(x) for x in a.neg_rate.split(",")]
     run(a.name, a.model, a.tasks.split(","), json.loads(a.kw), train_kw, ids=a.ids, seed=a.seed)
