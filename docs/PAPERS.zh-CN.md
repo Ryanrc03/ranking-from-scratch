@@ -211,7 +211,7 @@
 | | 论文 | 出处 | 要点 |
 | --- | --- | --- | --- |
 | ★ | KuaiRand: An Unbiased Sequential Recommendation Dataset with Randomly Exposed Videos | CIKM 2022，2208.08696 | 本项目的数据集；随机曝光子集就是 test-random 的来源 |
-| ★ | Recommendations as Treatments: Debiasing Learning and Evaluation（IPS） | ICML 2016，1602.05352 | IPS 估计与训练 | 
+| ★ | Recommendations as Treatments: Debiasing Learning and Evaluation（IPS） | ICML 2016，1602.05352 | IPS 估计与训练 |
 | | Doubly Robust Joint Learning for Recommendation on Data Missing Not at Random | ICML 2019 | DR 估计 |
 | ★ | PAL: A Position-bias Aware Learning Framework | RecSys 2019（华为） | 位置偏差作为独立塔，训练时分解、推理时去掉 |
 
